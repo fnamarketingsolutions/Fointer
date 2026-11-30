@@ -146,16 +146,19 @@ const sendDashboardNotificationEmail = async ({
   }
 
   const safeGreeting = escapeHtml(greetingName) || "there";
-  const safeTitle = escapeHtml(title);
+  const safeTitle = escapeHtml(title).trim();
+  const titleHtml = safeTitle
+    ? `<h2 style="margin-bottom: 16px;">${safeTitle}</h2>`
+    : "";
   const safeUrl = escapeHtml(actionUrl || getManageCommunityIncomingUrl());
   const safeCta = escapeHtml(ctaLabel);
 
   await sendRawEmail({
     to,
-    subject,
+    subject, 
     html: `
       <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #1f2937;">
-        <h2 style="margin-bottom: 16px;">${safeTitle}</h2>
+        ${titleHtml}
         <p>Hi ${safeGreeting},</p>
         ${bodyHtml}
         <p style="margin: 24px 0;">
@@ -536,12 +539,12 @@ export const sendProfileReminderEmail = async ({ to, name, actionUrl }) => {
   await sendDashboardNotificationEmail({
     to,
     subject: "Complete your Fointer profile",
-    title: "Complete your profile",
+    title: "",
     greetingName: name,
     bodyHtml: `
       <p>
         Your Fointer profile is still missing a few details.
-        Add your gender, age range, and location so people can get to know you.
+        Add your gender, age range, country, state, city, and postal code so people can get to know you.
       </p>
     `,
     ctaLabel: "Complete",

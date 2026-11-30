@@ -210,6 +210,18 @@ export default function Profile() {
       showToast(ageError);
       return;
     }
+    if (!String(form.country || "").trim()) {
+      showToast("Country is required.");
+      return;
+    }
+    if (!String(form.state || "").trim()) {
+      showToast("State is required.");
+      return;
+    }
+    if (!String(form.city || "").trim()) {
+      showToast("City is required.");
+      return;
+    }
     const postalError = postalCodeError(form.zipCode);
     if (postalError) {
       showToast(postalError);
@@ -592,7 +604,7 @@ export default function Profile() {
             <div className="grid sm:grid-cols-2 gap-4">
               <div>
                 <label htmlFor="profile-name" className={labelClass}>
-                  Display name
+                  Display name <span className="text-red-500">*</span>
                 </label>
                 <input
                   id="profile-name"
@@ -605,7 +617,7 @@ export default function Profile() {
               </div>
               <div>
                 <label htmlFor="profile-username" className={labelClass}>
-                  Username
+                  Username <span className="text-red-500">*</span>
                 </label>
                 <input
                   id="profile-username"
@@ -620,7 +632,7 @@ export default function Profile() {
 
             <div>
               <label htmlFor="profile-email" className={labelClass}>
-                Email
+                Email <span className="text-red-500">*</span>
               </label>
               <input
                 id="profile-email"
@@ -669,7 +681,7 @@ export default function Profile() {
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
                   <label htmlFor="profile-gender" className={labelClass}>
-                    Gender
+                    Gender <span className="text-red-500">*</span>
                   </label>
                   <select
                     id="profile-gender"
@@ -688,7 +700,7 @@ export default function Profile() {
                 </div>
                 <div>
                   <label htmlFor="profile-age-range" className={labelClass}>
-                    Age range
+                    Age range <span className="text-red-500">*</span>
                   </label>
                   <select
                     id="profile-age-range"
@@ -722,6 +734,7 @@ export default function Profile() {
                 }
                 inputClass={fieldClass}
                 labelClass={labelClass}
+                locationRequired
               />
             </div>
 

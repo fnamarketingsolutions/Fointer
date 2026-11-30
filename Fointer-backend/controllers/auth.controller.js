@@ -22,6 +22,10 @@ import {
   qualifyReferralForUser,
 } from "../services/referral.service.js";
 import { sendProfileReminderIfDue } from "../services/profileReminder.service.js";
+import {
+  canDismissProfilePrompt,
+  readProfileRemindLaterCount,
+} from "../utils/profileReminder.js";
 
 const MAX_OTP_ATTEMPTS = 5;
 /** Fixed bcrypt hash used only to keep login timing similar when user/password missing. */
@@ -1242,6 +1246,8 @@ export const getMe = async (req, res) => {
         phone: user.phone || "",
         gender: user.gender || "",
         ageRange: user.ageRange || "",
+        profileRemindLaterCount: readProfileRemindLaterCount(user),
+        canRemindProfileLater: canDismissProfilePrompt(user),
         isSuperAdmin: adminAccess.isSuperAdmin,
         adminTabs: adminAccess.adminTabs,
       },

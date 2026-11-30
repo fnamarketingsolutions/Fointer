@@ -10,6 +10,11 @@ export const updateMyProfile = async (payload) => {
   return response.data;
 };
 
+export const remindMyProfileLater = async () => {
+  const response = await api.post('/profile/me/remind-later');
+  return response.data;
+};
+
 export const updateMyPassword = async (payload) => {
   const response = await api.patch('/profile/password', payload);
   return response.data;

@@ -25,6 +25,12 @@ import {
 import { countQualifiedReferrals } from "../services/referral.service.js";
 import { disconnectRevokedSockets } from "../utils/authRevocation.js";
 import { getHotSnapshot } from "../utils/hotReadCache.js";
+import {
+  PROFILE_REMIND_LATER_MAX,
+  canDismissProfilePrompt,
+  isProfileIdentityComplete,
+  readProfileRemindLaterCount,
+} from "../utils/profileReminder.js";
 import mongoose from "mongoose";
 
 const normalizeInterests = (interests) => {
@@ -63,6 +69,8 @@ const formatProfileUser = (user) => ({
   phone: user.phone || "",
   gender: user.gender || "",
   ageRange: user.ageRange || "",
+  profileRemindLaterCount: readProfileRemindLaterCount(user),
+  canRemindProfileLater: canDismissProfilePrompt(user),
   hasPassword: Boolean(user.password),
   hideFollowersList: Boolean(user.hideFollowersList),
   hideFollowingList: Boolean(user.hideFollowingList),
@@ -336,15 +344,36 @@ export const updateMyProfile = async (req, res) => {
     }
 
     if (req.body.city !== undefined) {
-      user.city = String(req.body.city || "").trim().slice(0, 100);
+      const city = String(req.body.city || "").trim().slice(0, 100);
+      if (!city) {
+        return res.status(400).json({
+          success: false,
+          message: "City is required.",
+        });
+      }
+      user.city = city;
     }
 
     if (req.body.state !== undefined) {
-      user.state = String(req.body.state || "").trim().slice(0, 100);
+      const state = String(req.body.state || "").trim().slice(0, 100);
+      if (!state) {
+        return res.status(400).json({
+          success: false,
+          message: "State is required.",
+        });
+      }
+      user.state = state;
     }
 
     if (req.body.country !== undefined) {
-      user.country = String(req.body.country || "").trim().slice(0, 100);
+      const country = String(req.body.country || "").trim().slice(0, 100);
+      if (!country) {
+        return res.status(400).json({
+          success: false,
+          message: "Country is required.",
+        });
+      }
+      user.country = country;
     }
 
     if (req.body.zipCode !== undefined) {
@@ -426,6 +455,10 @@ export const updateMyProfile = async (req, res) => {
       return;
     }
 
+    if (isProfileIdentityComplete(user)) {
+      user.profileRemindLaterCount = 0;
+    }
+
     await user.save();
 
     return res.status(200).json({
@@ -440,6 +473,52 @@ export const updateMyProfile = async (req, res) => {
         message: "Username already exists.",
       });
     }
+    return sendServerError(res, error);
+  }
+};
+
+/** Count one "Remind me later" for this account across web and apps. */
+export const remindMyProfileLater = async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id);
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found.",
+      });
+    }
+
+    if (isProfileIdentityComplete(user)) {
+      user.profileRemindLaterCount = 0;
+      await user.save();
+      return res.status(200).json({
+        success: true,
+        profileRemindLaterCount: 0,
+        canRemindProfileLater: true,
+        user: formatProfileUser(user),
+      });
+    }
+
+    const current = readProfileRemindLaterCount(user);
+    if (current >= PROFILE_REMIND_LATER_MAX) {
+      return res.status(200).json({
+        success: true,
+        profileRemindLaterCount: current,
+        canRemindProfileLater: false,
+        user: formatProfileUser(user),
+      });
+    }
+
+    user.profileRemindLaterCount = current + 1;
+    await user.save();
+
+    return res.status(200).json({
+      success: true,
+      profileRemindLaterCount: readProfileRemindLaterCount(user),
+      canRemindProfileLater: canDismissProfilePrompt(user),
+      user: formatProfileUser(user),
+    });
+  } catch (error) {
     return sendServerError(res, error);
   }
 };

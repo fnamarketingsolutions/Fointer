@@ -218,6 +218,13 @@ const userSchema = new mongoose.Schema(
       default: null,
     },
 
+    /** Times the member tapped "Remind me later" on the complete-profile prompt. */
+    profileRemindLaterCount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+
     /** Who invited this account (set once at signup). */
     referredBy: {
       type: mongoose.Schema.Types.ObjectId,

@@ -320,7 +320,7 @@ Discover your people. Find where you belong.  </p>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label className="block text-xs font-medium text-fo-muted uppercase tracking-wider mb-1.5">
-                  Username
+                  Username <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="text"
@@ -335,7 +335,7 @@ Discover your people. Find where you belong.  </p>
 
               <div>
                 <label className="block text-xs font-medium text-fo-muted uppercase tracking-wider mb-1.5">
-                  Full Name
+                  Full Name <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="text"
@@ -350,7 +350,7 @@ Discover your people. Find where you belong.  </p>
 
               <div>
                 <label className="block text-xs font-medium text-fo-muted uppercase tracking-wider mb-1.5">
-                  Email Address
+                  Email Address <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="email"
@@ -365,7 +365,7 @@ Discover your people. Find where you belong.  </p>
 
               <div>
                 <label className="block text-xs font-medium text-fo-muted uppercase tracking-wider mb-1.5">
-                  Password
+                  Password <span className="text-red-500">*</span>
                 </label>
                 <div className="relative">
                   <input
@@ -390,7 +390,7 @@ Discover your people. Find where you belong.  </p>
 
               <div>
                 <label className="block text-xs font-medium text-fo-muted uppercase tracking-wider mb-1.5">
-                  Confirm Password
+                  Confirm Password <span className="text-red-500">*</span>
                 </label>
                 <div className="relative">
                   <input

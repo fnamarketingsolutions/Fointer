@@ -31,6 +31,11 @@ import {
   isProfileIdentityComplete,
   readProfileRemindLaterCount,
 } from "../utils/profileReminder.js";
+import {
+  isUsernameTaken,
+  sanitizeUsername,
+  usernameFormatError,
+} from "../utils/username.js";
 import mongoose from "mongoose";
 
 const normalizeInterests = (interests) => {
@@ -295,25 +300,22 @@ export const updateMyProfile = async (req, res) => {
     }
 
     if (req.body.username !== undefined) {
-      const username = String(req.body.username || "")
-        .trim()
-        .replace(/^@+/, "")
-        .trim();
-      if (!username) {
+      const rawUsername = req.body.username;
+      const formatError = usernameFormatError(rawUsername);
+      if (formatError) {
         return res.status(400).json({
           success: false,
-          message: "Username cannot be empty.",
+          message: formatError,
         });
       }
-      if (username !== user.username) {
-        const usernameExists = await User.findOne({
-          username,
-          _id: { $ne: user._id },
-        });
-        if (usernameExists) {
+      const username = sanitizeUsername(rawUsername);
+      if (
+        username.toLowerCase() !== String(user.username || "").toLowerCase()
+      ) {
+        if (await isUsernameTaken(username, { excludeUserId: user._id })) {
           return res.status(400).json({
             success: false,
-            message: "Username already exists.",
+            message: "Choose a different username. It's already taken.",
           });
         }
         user.username = username;

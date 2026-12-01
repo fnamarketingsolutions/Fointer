@@ -146,8 +146,8 @@ export default function PanelShell({
       location.pathname.startsWith(`${notificationsTo}/`));
 
   return (
-    <div className="min-h-screen bg-fo-bg text-fo-text font-sans flex flex-col antialiased selection:bg-fo-accent selection:text-black">
-      <header className="h-16 sm:h-20 border-b border-fo-border bg-fo-surface/80 backdrop-blur-md sticky top-0 z-40 px-4 sm:px-6 flex items-center gap-3 sm:gap-4">
+    <div className="h-dvh overflow-hidden bg-fo-bg text-fo-text font-sans flex flex-col antialiased selection:bg-fo-accent selection:text-black">
+      <header className="h-16 sm:h-20 shrink-0 border-b border-fo-border bg-fo-surface/80 backdrop-blur-md z-40 px-4 sm:px-6 flex items-center gap-3 sm:gap-4">
         <BrandLogo to={homeTo} />  
         <div className="flex items-center gap-2 sm:gap-4 shrink-0 ml-auto">
           <ThemeToggle />
@@ -226,8 +226,8 @@ export default function PanelShell({
           ) : null}
         </div>
       </header> 
-      <div className="flex-1 flex max-w-[1600px] w-full mx-auto relative">
-        <aside className="w-64 border-r border-fo-border bg-fo-surface flex-col justify-between shrink-0 hidden md:flex max-h-[calc(100vh-5rem)] overflow-y-auto p-4">
+      <div className="flex-1 min-h-0 flex max-w-[1600px] w-full mx-auto relative min-w-0">
+        <aside className="w-64 border-r border-fo-border bg-fo-surface flex-col justify-between shrink-0 hidden md:flex h-full overflow-y-auto p-4">
           <div className="space-y-6">
             {navItems?.length ? (
               <nav className="space-y-1">
@@ -310,7 +310,7 @@ export default function PanelShell({
 
         <main
           id={APP_SCROLL_ID}
-          className="flex-1 px-3 py-3 sm:p-6 md:p-8 overflow-y-auto max-h-[calc(100vh-4rem)] sm:max-h-[calc(100vh-5rem)] w-full"
+          className="flex-1 min-h-0 min-w-0 px-3 py-3 sm:p-6 md:p-8 pb-10 overflow-y-auto overflow-x-hidden w-full"
         >
           {children}
         </main>

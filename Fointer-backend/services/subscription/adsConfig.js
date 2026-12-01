@@ -4,6 +4,11 @@ import {
   DEFAULT_AD_PLACEMENTS,
   resolveEligibleAdPlacements,
 } from "../../utils/subscriptionEntitlement.js";
+import {
+  countActiveCampaignsWithCreatives,
+  listActiveCampaignsForServe,
+  pickCreativeForPlacement,
+} from "./adCampaignServe.js";
 import { googlePlayConfigStatus } from "./googlePlayBilling.js";
 import { appleConfigStatus } from "./appleBilling.js";
 import { flutterwaveConfigStatus } from "./flutterwaveBilling.js";
@@ -16,7 +21,6 @@ export const getAdPlacementSettings = async () => {
   if (!doc) {
     doc = await AdPlacementSetting.create({
       key: "global",
-      provider: "none",
       webProvider: "google_adsense",
       androidProvider: "google_admob",
       iosProvider: "google_admob",
@@ -34,7 +38,6 @@ export const updateAdPlacementSettings = async (patch = {}) => {
     doc.androidProvider = patch.androidProvider;
   }
   if (patch.iosProvider !== undefined) doc.iosProvider = patch.iosProvider;
-  if (patch.provider !== undefined) doc.provider = patch.provider;
   if (patch.notes !== undefined) doc.notes = String(patch.notes || "").slice(0, 1000);
   if (patch.adsenseClientId !== undefined) {
     doc.adsenseClientId = String(patch.adsenseClientId || "").trim().slice(0, 80);
@@ -59,18 +62,31 @@ export const updateAdPlacementSettings = async (patch = {}) => {
   return doc;
 };
 
-export const isWebAdProviderConfigured = (settings) => {
-  const clientId = String(settings?.adsenseClientId || envAdsenseClient() || "").trim();
+export const isWebAdProviderConfigured = async (settings) => {
   const provider = settings?.webProvider || "none";
   if (provider === "none") return false;
-  if (provider === "google_adsense") return Boolean(clientId);
-  if (provider === "custom") return Boolean(clientId);
+  if (provider === "google_adsense") {
+    return Boolean(
+      String(settings?.adsenseClientId || envAdsenseClient() || "").trim()
+    );
+  }
+  if (provider === "custom") {
+    return (await countActiveCampaignsWithCreatives()) > 0;
+  }
   return false;
 };
 
-export const buildPublicAdsConfig = ({ settings, adFreeActive }) => {
-  const clientId = String(settings?.adsenseClientId || envAdsenseClient() || "").trim();
-  const providerConfigured = isWebAdProviderConfigured(settings);
+export const buildPublicAdsConfig = async ({
+  settings,
+  adFreeActive,
+  viewer = null,
+} = {}) => {
+  const clientId = String(
+    settings?.adsenseClientId || envAdsenseClient() || ""
+  ).trim();
+  const providerConfigured = await isWebAdProviderConfigured(settings);
+  const provider = providerConfigured ? settings.webProvider : "none";
+
   const placements = resolveEligibleAdPlacements({
     adFreeActive,
     placementConfig: settings?.placements || DEFAULT_AD_PLACEMENTS,
@@ -78,19 +94,50 @@ export const buildPublicAdsConfig = ({ settings, adFreeActive }) => {
   });
 
   const slots = {};
+  const publicCreatives = {};
+  let campaigns = [];
+  if (provider === "custom" && !adFreeActive) {
+    campaigns = await listActiveCampaignsForServe();
+  }
+
   for (const id of AD_PLACEMENT_IDS) {
-    slots[id] = placements[id]
-      ? String(settings?.adsenseSlots?.[id] || "").trim()
-      : "";
+    if (provider === "custom") {
+      const picked = placements[id]
+        ? pickCreativeForPlacement({
+            placement: id,
+            campaigns,
+            viewer: viewer || {},
+          })
+        : null;
+      const ready = Boolean(picked?.mediaUrl);
+      placements[id] = ready;
+      slots[id] = "";
+      publicCreatives[id] = ready
+        ? {
+            mediaType: picked.mediaType,
+            mediaUrl: picked.mediaUrl,
+            clickUrl: picked.clickUrl,
+            altText: picked.altText,
+          }
+        : null;
+    } else {
+      slots[id] = placements[id]
+        ? String(settings?.adsenseSlots?.[id] || "").trim()
+        : "";
+      publicCreatives[id] = null;
+    }
   }
 
   return {
     adFreeActive: Boolean(adFreeActive),
-    provider: providerConfigured ? settings.webProvider : "none",
-    adsenseClientId: providerConfigured && !adFreeActive ? clientId : "",
+    provider,
+    adsenseClientId:
+      provider === "google_adsense" && providerConfigured && !adFreeActive
+        ? clientId
+        : "",
     placements,
     slots,
-    /** Categories that must never be treated as removable third-party ads. */
+    creatives: publicCreatives,
     nonRemovableCategories: [
       "organic_posts",
       "community_content",
@@ -106,7 +153,8 @@ export const buildIntegrationStatus = async () => {
   const flw = flutterwaveConfigStatus();
   const play = googlePlayConfigStatus();
   const apple = appleConfigStatus();
-  const adsenseConfigured = isWebAdProviderConfigured(settings);
+  const activeCampaigns = await countActiveCampaignsWithCreatives();
+  const adsConfigured = await isWebAdProviderConfigured(settings);
 
   return {
     billing: {
@@ -127,12 +175,12 @@ export const buildIntegrationStatus = async () => {
       webProvider: settings.webProvider,
       androidProvider: settings.androidProvider,
       iosProvider: settings.iosProvider,
-      adsenseConfigured,
+      adsConfigured,
       adsenseClientIdSet: Boolean(
         String(settings.adsenseClientId || envAdsenseClient() || "").trim()
       ),
+      activeCampaigns,
       placements: settings.placements,
-      /** Secrets are never returned — only presence flags. */
       admobAppIdConfigured: Boolean(
         String(process.env.ADMOB_ANDROID_APP_ID || "").trim() ||
           String(process.env.ADMOB_IOS_APP_ID || "").trim()

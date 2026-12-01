@@ -959,12 +959,13 @@ export default function CommunityDetail({
                     </div>
                   ) : (
                     <div className="space-y-3">
-                      {sortedPosts.map((post) => (
+                      {sortedPosts.map((post, index) => (
                         <FeedPostRow
                           key={post.id}
                           post={post}
                           variant="card"
                           onOpen={openPost}
+                          mediaPriority={index < 2}
                           onLike={() => handleToggleLike(post)}
                           onReshare={() => handleToggleReshare(post)}
                           onSave={() => handleToggleSave(post)}

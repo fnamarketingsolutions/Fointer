@@ -522,19 +522,63 @@ export const listMyCommunities = async (req, res) => {
 
 export const listAllCommunities = async (req, res) => {
   try {
-    const communities = await Community.find()
-      .populate(COMMUNITY_POPULATE_STDLIB)
-      .sort({ createdAt: -1 });
+    const q = String(req.query.q || req.query.search || "").trim();
+    const type = String(req.query.type || "").trim().toLowerCase();
+    const { page, limit, skip } = parsePagination(req.query, {
+      defaultLimit: 25,
+      maxLimit: 100,
+    });
 
-    const countMap = await getMemberCounts(communities.map((c) => c._id));
+    const filter = {};
+    if (type && type !== "all" && COMMUNITY_TYPES.includes(type)) {
+      filter.type = type;
+    }
+    if (q) {
+      filter.name = new RegExp(escapeRegex(q), "i");
+    }
+
+    const listSelect =
+      "name description type coverImage shortCode memberCount owner channel subchannels createdAt updatedAt";
+
+    const [communities, total, typeCountsRaw] = await Promise.all([
+      Community.find(filter)
+        .select(listSelect)
+        .populate(COMMUNITY_POPULATE_STDLIB)
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean(),
+      Community.countDocuments(filter),
+      Community.aggregate([
+        { $group: { _id: "$type", count: { $sum: 1 } } },
+      ]),
+    ]);
+
+    const typeCounts = {
+      all: 0,
+      public: 0,
+      private_invite: 0,
+      private_request: 0,
+    };
+    for (const row of typeCountsRaw) {
+      const key = String(row?._id || "");
+      const count = Number(row?.count) || 0;
+      typeCounts.all += count;
+      if (key in typeCounts) typeCounts[key] = count;
+    }
 
     return res.status(200).json({
       success: true,
       communities: communities.map((community) =>
         formatCommunity(community, {
-          memberCount: countMap[String(community._id)] || 0,
+          memberCount: community.memberCount ?? 0,
+          rules: "",
+          galleryImages: [],
+          tags: community.tags || [],
         })
       ),
+      typeCounts,
+      pagination: buildPaginationMeta({ page, limit, total }),
     });
   } catch (error) {
     return sendServerError(res, error);

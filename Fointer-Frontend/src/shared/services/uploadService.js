@@ -30,11 +30,16 @@ const uploadToS3 = async (file, signed) => {
     throw uploadError('Upload failed. Please try again.');
   }
 
+  const headers = {
+    'Content-Type': signed.contentType || file.type || 'application/octet-stream',
+  };
+  if (signed.cacheControl) {
+    headers['Cache-Control'] = signed.cacheControl;
+  }
+
   const response = await fetch(uploadUrl, {
     method: 'PUT',
-    headers: {
-      'Content-Type': signed.contentType || file.type || 'application/octet-stream',
-    },
+    headers,
     body: file,
   });
 

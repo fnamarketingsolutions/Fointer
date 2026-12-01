@@ -12,10 +12,11 @@ const ALLOWED_FOLDERS = new Set([
   "fointer/communities",
   "fointer/avatars",
   "fointer/banners",
+  "fointer/ads",
 ]);
 
-/** Banner media is admin-only (banners tab / super admin). */
-const ADMIN_ONLY_FOLDERS = new Set(["fointer/banners"]);
+/** Banner / ad media is admin-only. */
+const ADMIN_ONLY_FOLDERS = new Set(["fointer/banners", "fointer/ads"]);
 
 const resolveUploadFolder = (value) => {
   const folder = String(value || "").trim().replace(/\\/g, "/");
@@ -25,6 +26,18 @@ const resolveUploadFolder = (value) => {
 
 const assertFolderAccess = (user, folder) => {
   if (!ADMIN_ONLY_FOLDERS.has(folder)) return null;
+  if (folder === "fointer/ads") {
+    if (
+      canAccessAdminTab(user, "subscriptions") ||
+      canAccessAdminTab(user, "banners")
+    ) {
+      return null;
+    }
+    return {
+      status: 403,
+      message: "Only subscription or banner admins can upload ad media.",
+    };
+  }
   if (canAccessAdminTab(user, "banners")) return null;
   return {
     status: 403,

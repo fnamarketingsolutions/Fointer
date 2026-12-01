@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import {
   useNavigate,
   Routes,
@@ -35,34 +35,35 @@ import {
 import PanelShell from '../../../shared/layouts/PanelShell';
 import { useAuth } from '../../../context/AuthContext';
 import { PageLoader } from '../../../shared/components/ThemeSpinner';
+import { lazyWithRetry } from '../../../shared/utils/lazyWithRetry';
 
-const UserManagement = lazy(() => import('./menus/UserManagement'));
-const CommunityManagement = lazy(() => import('./menus/CommunityManagement'));
-const ChannelManagement = lazy(() => import('./menus/ChannelManagement'));
-const SupportTicketCenter = lazy(() => import('./menus/SupportTicketCenter'));
-const UserSupportManagement = lazy(() => import('./menus/UserSupportManagement'));
-const LiveEventManagement = lazy(() => import('./menus/LiveEventManagement'));
-const WatchGroupManagement = lazy(() => import('./menus/WatchGroupManagement'));
-const ContentModeration = lazy(() => import('./menus/ContentModeration'));
-const ReportingAnalytics = lazy(() => import('./menus/ReportingAnalytics'));
-const UserDetail = lazy(() => import('./menus/UserDetail'));
-const CommunityDetail = lazy(() => import('./menus/CommunityDetail'));
-const AdminCommunityPostPage = lazy(() => import('./menus/AdminCommunityPostPage'));
-const SystemSettings = lazy(() => import('./menus/SystemSettings'));
-const BannerManagement = lazy(() => import('./menus/BannerManagement'));
-const BroadcastManagement = lazy(() => import('./menus/BroadcastManagement'));
-const MarketplaceManagement = lazy(() => import('./menus/MarketplaceManagement'));
-const FreeListingManagement = lazy(() => import('./menus/FreeListingManagement'));
-const StoreManagement = lazy(() => import('./menus/StoreManagement'));
-const SponsorshipManagement = lazy(() => import('./menus/SponsorshipManagement'));
-const SubscriptionManagement = lazy(() => import('./menus/SubscriptionManagement'));
-const ReferralManagement = lazy(() => import('./menus/ReferralManagement'));
-const AdminListingDetail = lazy(() => import('./menus/AdminListingDetail'));
-const AdminManagement = lazy(() => import('./menus/AdminManagement'));
-const WarningCenter = lazy(() => import('./menus/WarningCenter'));
-const Profile = lazy(() => import('../../profile/pages/Profile'));
+const UserManagement = lazyWithRetry(() => import('./menus/UserManagement'));
+const CommunityManagement = lazyWithRetry(() => import('./menus/CommunityManagement'));
+const ChannelManagement = lazyWithRetry(() => import('./menus/ChannelManagement'));
+const SupportTicketCenter = lazyWithRetry(() => import('./menus/SupportTicketCenter'));
+const UserSupportManagement = lazyWithRetry(() => import('./menus/UserSupportManagement'));
+const LiveEventManagement = lazyWithRetry(() => import('./menus/LiveEventManagement'));
+const WatchGroupManagement = lazyWithRetry(() => import('./menus/WatchGroupManagement'));
+const ContentModeration = lazyWithRetry(() => import('./menus/ContentModeration'));
+const ReportingAnalytics = lazyWithRetry(() => import('./menus/ReportingAnalytics'));
+const UserDetail = lazyWithRetry(() => import('./menus/UserDetail'));
+const CommunityDetail = lazyWithRetry(() => import('./menus/CommunityDetail'));
+const AdminCommunityPostPage = lazyWithRetry(() => import('./menus/AdminCommunityPostPage'));
+const SystemSettings = lazyWithRetry(() => import('./menus/SystemSettings'));
+const BannerManagement = lazyWithRetry(() => import('./menus/BannerManagement'));
+const BroadcastManagement = lazyWithRetry(() => import('./menus/BroadcastManagement'));
+const MarketplaceManagement = lazyWithRetry(() => import('./menus/MarketplaceManagement'));
+const FreeListingManagement = lazyWithRetry(() => import('./menus/FreeListingManagement'));
+const StoreManagement = lazyWithRetry(() => import('./menus/StoreManagement'));
+const SponsorshipManagement = lazyWithRetry(() => import('./menus/SponsorshipManagement'));
+const SubscriptionManagement = lazyWithRetry(() => import('./menus/SubscriptionManagement'));
+const ReferralManagement = lazyWithRetry(() => import('./menus/ReferralManagement'));
+const AdminListingDetail = lazyWithRetry(() => import('./menus/AdminListingDetail'));
+const AdminManagement = lazyWithRetry(() => import('./menus/AdminManagement'));
+const WarningCenter = lazyWithRetry(() => import('./menus/WarningCenter'));
+const Profile = lazyWithRetry(() => import('../../profile/pages/Profile'));
 
-const UserNotifications = lazy(() =>
+const UserNotifications = lazyWithRetry(() =>
   import('../../communities/pages/dashboard/UserNotifications')
 );
 

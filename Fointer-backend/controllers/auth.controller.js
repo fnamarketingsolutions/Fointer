@@ -26,6 +26,12 @@ import {
   canDismissProfilePrompt,
   readProfileRemindLaterCount,
 } from "../utils/profileReminder.js";
+import {
+  isUsernameTaken,
+  sanitizeUsername,
+  suggestUsernames,
+  usernameFormatError,
+} from "../utils/username.js";
 
 const MAX_OTP_ATTEMPTS = 5;
 /** Fixed bcrypt hash used only to keep login timing similar when user/password missing. */
@@ -198,14 +204,62 @@ const otpMatchesHash = (otp, expectedHash) => {
   return left.length === right.length && crypto.timingSafeEqual(left, right);
 };
 
+export const checkUsernameAvailability = async (req, res) => {
+  try {
+    const rawUsername = req.query.username || req.body?.username;
+    const username = sanitizeUsername(rawUsername);
+    const name = String(req.query.name || req.body?.name || "").trim();
+    const formatError = usernameFormatError(rawUsername);
+    if (formatError) {
+      return res.status(400).json({
+        success: false,
+        available: false,
+        message: formatError,
+        suggestions: await suggestUsernames({ username, name }),
+      });
+    }
+
+    const taken = await isUsernameTaken(username);
+    if (taken) {
+      return res.status(200).json({
+        success: true,
+        available: false,
+        message: "Choose a different username. It's already taken.",
+        suggestions: await suggestUsernames({ username, name }),
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      available: true,
+      message: "Username is available.",
+      suggestions: [],
+    });
+  } catch (error) {
+    return sendServerError(res, error, "Could not check username.");
+  }
+};
+
 export const signup = async (req, res) => {
   try {
-    const { username, name, email, password, confirmPassword } = req.body;
+    const { name, email, password, confirmPassword } = req.body;
+    const rawUsername = req.body.username;
+    const username = sanitizeUsername(rawUsername);
 
     if (!username || !name || !email || !password || !confirmPassword) {
       return res.status(400).json({
         success: false,
         message: "All fields are required.",
+      });
+    }
+
+    const formatError = usernameFormatError(rawUsername);
+    if (formatError) {
+      return res.status(400).json({
+        success: false,
+        message: formatError,
+        code: "USERNAME_INVALID",
+        suggestions: await suggestUsernames({ username, name }),
       });
     }
 
@@ -279,11 +333,12 @@ export const signup = async (req, res) => {
       return res.status(200).json(genericSignup);
     }
 
-    const usernameExists = await User.findOne({ username });
-    if (usernameExists) {
+    if (await isUsernameTaken(username)) {
       return res.status(400).json({
         success: false,
-        message: "Unable to create account with those details.",
+        message: "Choose a different username. It's already taken.",
+        code: "USERNAME_TAKEN",
+        suggestions: await suggestUsernames({ username, name }),
       });
     }
 
@@ -420,11 +475,10 @@ export const googleLogin = async (req, res) => {
 
     if (!user) {
       const baseUsername =
-        normalizedEmail
-          .split("@")[0]
-          .replace(/[^a-zA-Z0-9._]/g, "")
-          .slice(0, 20) || "user";
-      const username = `${baseUsername}_${randomUsernameSuffix()}`;
+        sanitizeUsername(normalizedEmail.split("@")[0]).slice(0, 20) || "user";
+      const username = sanitizeUsername(
+        `${baseUsername}_${randomUsernameSuffix()}`
+      );
 
       user = await User.create({
         username,
@@ -616,12 +670,11 @@ export const facebookLogin = async (req, res) => {
         });
       }
 
-      const baseUsername = (name || "fb_user")
-        .toLowerCase()
-        .replace(/\s+/g, "")
-        .replace(/[^a-z0-9._]/g, "")
-        .slice(0, 20) || "fb_user";
-      const username = `${baseUsername}_${randomUsernameSuffix()}`;
+      const baseUsername =
+        sanitizeUsername(name || "fb_user").slice(0, 20) || "fb_user";
+      const username = sanitizeUsername(
+        `${baseUsername}_${randomUsernameSuffix()}`
+      );
 
       user = await User.create({
         username,

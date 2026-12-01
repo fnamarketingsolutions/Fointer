@@ -51,6 +51,14 @@ const TABS = [
   { id: "referral", label: "Referral Link" },
 ];
 
+const sanitizeUsernameInput = (value) =>
+  String(value || "")
+    .trim()
+    .replace(/^@+/, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9._]/g, "")
+    .slice(0, 30);
+
 const EMPTY_FORM = {
   name: "",
   username: "",
@@ -94,7 +102,7 @@ const listLinkClass =
 function formFromProfile(p) {
   return {
     name: p?.name || "",
-    username: p?.username || "",
+    username: sanitizeUsernameInput(p?.username),
     bio: p?.bio || "",
     interests: (p?.interests || []).join(", "),
     city: p?.city || "",
@@ -230,7 +238,7 @@ export default function Profile() {
 
     const next = {
       name: form.name.trim(),
-      username: form.username.trim().replace(/^@+/, ""),
+      username: sanitizeUsernameInput(form.username),
       bio: form.bio.trim(),
       interests: interestList,
       city: form.city.trim(),
@@ -623,10 +631,22 @@ export default function Profile() {
                   id="profile-username"
                   value={form.username}
                   onChange={(e) =>
-                    setForm((p) => ({ ...p, username: e.target.value }))
+                    setForm((p) => ({
+                      ...p,
+                      username: sanitizeUsernameInput(e.target.value),
+                    }))
                   }
-                  className={fieldClass}
+                  autoCapitalize="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  minLength={3}
+                  maxLength={30}
+                  className={`${fieldClass} lowercase`}
                 />
+                <p className="mt-1 text-[11px] text-fo-subtle">
+                  Lowercase only. Letters, numbers, underscores, and dots. No
+                  spaces.
+                </p>
               </div>
             </div>
 

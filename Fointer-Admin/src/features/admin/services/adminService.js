@@ -410,6 +410,33 @@ export const updateAdminAdsSettings = async (payload) => {
   return response.data;
 };
 
+export const fetchAdminAdCampaigns = async (params = {}) => {
+  const response = await api.get('/admin/subscriptions/ads/campaigns', {
+    params,
+  });
+  return response.data;
+};
+
+export const createAdminAdCampaign = async (payload) => {
+  const response = await api.post('/admin/subscriptions/ads/campaigns', payload);
+  return response.data;
+};
+
+export const updateAdminAdCampaign = async (id, payload) => {
+  const response = await api.put(
+    `/admin/subscriptions/ads/campaigns/${id}`,
+    payload
+  );
+  return response.data;
+};
+
+export const deleteAdminAdCampaign = async (id) => {
+  const response = await api.delete(
+    `/admin/subscriptions/ads/campaigns/${id}`
+  );
+  return response.data;
+};
+
 export const fetchAdminSubscriptionIntegration = async () => {
   const response = await api.get('/admin/subscriptions/integration');
   return response.data;

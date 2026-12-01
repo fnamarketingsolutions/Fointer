@@ -14,7 +14,7 @@ import { resolveDocumentId, parseObjectIdInput, isUnsafeObjectInput } from "../u
 import { sendServerError } from "../utils/safeError.js";
 import { respondIfBanned } from "../utils/bannedKeywords.js";
 import { notify, personName, snippet } from "../utils/notify.js";
-import { normalizeUsername } from "./user.controller.js";
+import { findUserByUsername, normalizeUsername } from "../utils/username.js";
 import { acceptSignedMediaList } from "../utils/s3.js";
 import { getBlockState, isMessagingBlocked } from "./block.controller.js";
 import {
@@ -693,9 +693,10 @@ export const createConversation = async (req, res) => {
         "username name avatar status"
       );
     } else if (username) {
-      otherUser = await User.findOne({ username }).select(
-        "username name avatar status"
-      );
+      otherUser = await findUserByUsername(username, {
+        select: "username name avatar status",
+        status: null,
+      });
     }
 
     if (!otherUser) {

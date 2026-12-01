@@ -41,6 +41,7 @@ api.interceptors.response.use(
 
     const isAuthProbe =
       url.includes('/auth/me') ||
+      url.includes('/auth/admin/me') ||
       url.includes('/auth/login') ||
       url.includes('/auth/admin/login') ||
       url.includes('/auth/admin/google') ||

@@ -1039,6 +1039,7 @@ export default function CommunityFeed() {
                           variant="row"
                           onOpen={() => openPost(post)}
                           active={String(post.id) === String(openPostId)}
+                          mediaPriority={index < 2}
                           onLike={() => handleLikePost(post)}
                           onReshare={() => handleResharePost(post)}
                           onSave={() => handleSavePost(post)}

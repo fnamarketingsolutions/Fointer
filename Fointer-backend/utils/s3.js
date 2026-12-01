@@ -2,14 +2,18 @@ import crypto from "crypto";
 import {
   S3Client,
   HeadObjectCommand,
+  GetObjectCommand,
   DeleteObjectCommand,
   PutObjectCommand,
+  CopyObjectCommand,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 const DIRECT_UPLOAD_MAX_BYTES = 25 * 1024 * 1024;
 const UPLOAD_PROOF_TTL_SECONDS = 2 * 60 * 60;
 const PRESIGN_EXPIRES_SECONDS = 15 * 60;
+/** Content-addressed keys (random asset id) — safe to cache forever. */
+export const MEDIA_CACHE_CONTROL = "public, max-age=31536000, immutable";
 
 const ALLOWED_CONTENT_TYPES = {
   "image/jpeg": { ext: "jpg", resourceType: "image" },
@@ -131,10 +135,22 @@ const proofsMatch = (left, right) => {
   }
 };
 
-const publicUrlForKey = (key) => {
+export const publicUrlForKey = (key) => {
   const base = s3PublicBaseUrl();
   if (!base) throw operationalError(500, "Upload is not configured.");
   return `${base}/${key}`;
+};
+
+export const getObjectBytes = async (key) => {
+  const safeKey = String(key || "").replace(/^\/+/, "");
+  const response = await getS3().send(
+    new GetObjectCommand({
+      Bucket: s3Bucket(),
+      Key: safeKey,
+    })
+  );
+  const bytes = await response.Body.transformToByteArray();
+  return Buffer.from(bytes);
 };
 
 export const uploadPublicObject = async ({ key, body, contentType }) => {
@@ -148,7 +164,7 @@ export const uploadPublicObject = async ({ key, body, contentType }) => {
       Key: safeKey,
       Body: body,
       ContentType: contentType,
-      CacheControl: "public, max-age=300",
+      CacheControl: MEDIA_CACHE_CONTROL,
     })
   );
   return publicUrlForKey(safeKey);
@@ -176,11 +192,13 @@ export const createDirectUploadSignature = async ({
     Bucket: s3Bucket(),
     Key: assetKey,
     ContentType: contentType,
+    CacheControl: MEDIA_CACHE_CONTROL,
   });
 
   const uploadUrl = await getSignedUrl(getS3(), command, {
     expiresIn: PRESIGN_EXPIRES_SECONDS,
-    signableHeaders: new Set(["content-type"]),
+    // Browser must send these exact headers on the presigned PUT.
+    signableHeaders: new Set(["content-type", "cache-control"]),
   });
 
   const proof = signUploadProof({
@@ -199,6 +217,7 @@ export const createDirectUploadSignature = async ({
     folder,
     resourceType,
     contentType,
+    cacheControl: MEDIA_CACHE_CONTROL,
     timestamp,
     proof,
     publicUrl: publicUrlForKey(assetKey),
@@ -313,10 +332,44 @@ export const confirmDirectUpload = async ({
     throw operationalError(400, "Invalid upload.");
   }
 
+  // Ensure long-lived cache even if the browser omitted Cache-Control on PUT.
+  const existingCache = String(info.CacheControl || "").trim().toLowerCase();
+  if (!existingCache.includes("max-age=31536000")) {
+    try {
+      await getS3().send(
+        new CopyObjectCommand({
+          Bucket: s3Bucket(),
+          CopySource: `${s3Bucket()}/${assetKey}`,
+          Key: assetKey,
+          ContentType: contentType,
+          CacheControl: MEDIA_CACHE_CONTROL,
+          MetadataDirective: "REPLACE",
+        })
+      );
+    } catch (error) {
+      console.error("Failed to apply media Cache-Control:", error?.message || error);
+    }
+  }
+
+  let variants = {};
+  if (resourceType === "image") {
+    try {
+      const { generateImageVariants } = await import("./mediaVariants.js");
+      const generated = await generateImageVariants({
+        key: assetKey,
+        contentType,
+      });
+      variants = generated?.urls || {};
+    } catch (error) {
+      console.error("Failed to generate image variants:", error?.message || error);
+    }
+  }
+
   return {
     url,
     publicId: assetKey,
     type: resourceType,
+    ...(Object.keys(variants).length ? { variants } : {}),
   };
 };
 
@@ -441,16 +494,8 @@ export const acceptSignedMediaList = (userId, inputs = [], previousItems = []) =
   return { ok: true, items };
 };
 
-const destroyFromS3 = async (urlOrKey) => {
-  if (!urlOrKey || typeof urlOrKey !== "string") return null;
-
-  let key = urlOrKey;
-  if (urlOrKey.includes("://")) {
-    if (!isAllowedMediaUrl(urlOrKey)) return null;
-    key = keyFromUrl(urlOrKey);
-  }
+const destroyKey = async (key) => {
   if (!key || !key.startsWith("fointer/")) return null;
-
   try {
     return await getS3().send(
       new DeleteObjectCommand({
@@ -461,6 +506,32 @@ const destroyFromS3 = async (urlOrKey) => {
   } catch {
     return null;
   }
+};
+
+const destroyFromS3 = async (urlOrKey) => {
+  if (!urlOrKey || typeof urlOrKey !== "string") return null;
+
+  let key = urlOrKey;
+  if (urlOrKey.includes("://")) {
+    if (!isAllowedMediaUrl(urlOrKey)) return null;
+    key = keyFromUrl(urlOrKey);
+  }
+  if (!key || !key.startsWith("fointer/")) return null;
+
+  const result = await destroyKey(key);
+
+  // Also drop stored feed variants (360/720/1080) for image originals.
+  const match = key.match(/^(?<dir>(?:.*\/)?)(?<id>[a-f0-9]{32})\.(?<ext>jpe?g|png|webp)$/i);
+  if (match?.groups?.id) {
+    const dir = match.groups.dir || "";
+    await Promise.all(
+      [360, 720, 1080].map((width) =>
+        destroyKey(`${dir}${match.groups.id}_w${width}.webp`)
+      )
+    );
+  }
+
+  return result;
 };
 
 export const destroyManyFromS3 = async (urls = []) => {

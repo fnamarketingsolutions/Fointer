@@ -54,7 +54,7 @@ export default function CompleteProfilePrompt() {
         className="w-full max-w-md rounded-2xl border border-fo-border bg-fo-surface text-fo-text shadow-2xl p-5 sm:p-6"
       >
         <h2 id="complete-profile-title" className="text-xl font-serif">
-          Complete your profile
+          Complete your profile 
         </h2>
         <p className="mt-2 text-sm text-fo-subtle leading-relaxed">
           Add your gender, age range, country, state, city, and postal code so

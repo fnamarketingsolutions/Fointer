@@ -1,4 +1,4 @@
-import { lazy, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   useNavigate,
   useLocation,
@@ -38,6 +38,7 @@ import {
   STORES_MANAGE_PATH,
 } from "../../../../shared/constants/paths";
 import { scrollAppToTop } from "../../../../shared/utils/scroll";
+import { lazyWithRetry } from "../../../../shared/utils/lazyWithRetry";
 import DashboardFeed from "./DashboardFeed";
 /* Primary sidebar tabs — eager so RR7 startTransition does not keep the old page. */
 import JoinedCommunities from "./JoinedCommunities";
@@ -50,32 +51,32 @@ import UserNotifications from "./UserNotifications";
 import MarketplaceBrowse from "../../../marketplace/pages/MarketplaceBrowse";
 import MessagesInbox from "../../../messages/pages/MessagesInbox";
 /* Nested / heavy screens stay lazy; RouteSuspense shows Loading on entry. */
-const ManageCommunities = lazy(() => import("./ManageCommunities"));
-const ManagePostPage = lazy(() => import("./ManagePostPage"));
-const CommunityFeed = lazy(() => import("./CommunityFeed"));
-const DeleteMe = lazy(() => import("../../../profile/pages/DeleteMe"));
-const PublicProfile = lazy(() => import("../../../profile/pages/PublicProfile"));
-const SearchResultsPage = lazy(() => import("../../../search/pages/SearchResultsPage"));
-const LiveRoom = lazy(() => import("./LiveRoom"));
-const WatchGroupRoom = lazy(() => import("./WatchGroupRoom"));
-const ListingDetail = lazy(
+const ManageCommunities = lazyWithRetry(() => import("./ManageCommunities"));
+const ManagePostPage = lazyWithRetry(() => import("./ManagePostPage"));
+const CommunityFeed = lazyWithRetry(() => import("./CommunityFeed"));
+const DeleteMe = lazyWithRetry(() => import("../../../profile/pages/DeleteMe"));
+const PublicProfile = lazyWithRetry(() => import("../../../profile/pages/PublicProfile"));
+const SearchResultsPage = lazyWithRetry(() => import("../../../search/pages/SearchResultsPage"));
+const LiveRoom = lazyWithRetry(() => import("./LiveRoom"));
+const WatchGroupRoom = lazyWithRetry(() => import("./WatchGroupRoom"));
+const ListingDetail = lazyWithRetry(
   () => import("../../../marketplace/pages/ListingDetail")
 );
-const MyListings = lazy(() => import("../../../marketplace/pages/MyListings"));
-const MyFreeListings = lazy(() => import("../../../marketplace/pages/MyFreeListings"));
-const SponsorListing = lazy(() => import("../../../marketplace/pages/SponsorListing"));
-const PromoteSuccess = lazy(() => import("../../../marketplace/pages/PromoteSuccess"));
-const ManageStores = lazy(() => import("../../../stores/pages/ManageStores"));
-const ManageStore = lazy(() => import("../../../stores/pages/ManageStore"));
-const Storefront = lazy(() => import("../../../stores/pages/Storefront"));
-const StoreDirectory = lazy(() => import("../../../stores/pages/StoreDirectory"));
-const SubscriptionPage = lazy(() =>
+const MyListings = lazyWithRetry(() => import("../../../marketplace/pages/MyListings"));
+const MyFreeListings = lazyWithRetry(() => import("../../../marketplace/pages/MyFreeListings"));
+const SponsorListing = lazyWithRetry(() => import("../../../marketplace/pages/SponsorListing"));
+const PromoteSuccess = lazyWithRetry(() => import("../../../marketplace/pages/PromoteSuccess"));
+const ManageStores = lazyWithRetry(() => import("../../../stores/pages/ManageStores"));
+const ManageStore = lazyWithRetry(() => import("../../../stores/pages/ManageStore"));
+const Storefront = lazyWithRetry(() => import("../../../stores/pages/Storefront"));
+const StoreDirectory = lazyWithRetry(() => import("../../../stores/pages/StoreDirectory"));
+const SubscriptionPage = lazyWithRetry(() =>
   import("../../../subscription/pages/SubscriptionPage")
 );
-const SubscriptionSuccess = lazy(() =>
+const SubscriptionSuccess = lazyWithRetry(() =>
   import("../../../subscription/pages/SubscriptionSuccess")
 );
-const ConversationThread = lazy(
+const ConversationThread = lazyWithRetry(
   () => import("../../../messages/pages/ConversationThread")
 );
 

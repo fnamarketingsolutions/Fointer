@@ -3,11 +3,20 @@ import '../index.css';
 import App from './App.jsx';
 import { BrowserRouter } from 'react-router-dom';
 import AppProviders from './providers/AppProviders.jsx';
+import AppErrorBoundary from '../shared/components/AppErrorBoundary.jsx';
+
+try {
+  sessionStorage.removeItem('fointer_chunk_reload');
+} catch {
+  // ignore
+}
 
 createRoot(document.getElementById('root')).render(
-    <BrowserRouter>
+  <BrowserRouter>
+    <AppErrorBoundary>
       <AppProviders>
         <App />
       </AppProviders>
-    </BrowserRouter>
+    </AppErrorBoundary>
+  </BrowserRouter>
 );

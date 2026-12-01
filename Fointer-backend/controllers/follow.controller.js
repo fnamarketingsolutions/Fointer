@@ -6,7 +6,7 @@ import {
   getViewerFollowFlags,
   isFollowing,
 } from "../utils/followHelpers.js";
-import { normalizeUsername } from "./user.controller.js";
+import { findUserByUsername } from "../utils/username.js";
 import { notify, personName } from "../utils/notify.js";
 import { sendServerError } from "../utils/safeError.js";
 import {
@@ -15,13 +15,11 @@ import {
   takePage,
 } from "../utils/pagination.js";
 
-const findActiveUserByUsername = async (username) => {
-  const clean = normalizeUsername(username);
-  if (!clean) return null;
-  return User.findOne({ username: clean, status: "active" }).select(
-    "username name avatar bio status hideFollowersList hideFollowingList"
-  );
-};
+const findActiveUserByUsername = async (username) =>
+  findUserByUsername(username, {
+    select:
+      "username name avatar bio status hideFollowersList hideFollowingList",
+  });
 
 export const followUser = async (req, res) => {
   try {

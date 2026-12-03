@@ -116,6 +116,7 @@ const formatMedia = (media = []) =>
   media.map((m) => ({
     url: m.url,
     publicId: m.publicId || "",
+    thumbnailUrl: m.thumbnailUrl || m.poster || m.thumbnail || "",
     type: m.type,
   }));
 

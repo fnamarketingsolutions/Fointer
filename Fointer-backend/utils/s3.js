@@ -352,6 +352,7 @@ export const confirmDirectUpload = async ({
   }
 
   let variants = {};
+  let thumbnailUrl = "";
   if (resourceType === "image") {
     try {
       const { generateImageVariants } = await import("./mediaVariants.js");
@@ -363,12 +364,24 @@ export const confirmDirectUpload = async ({
     } catch (error) {
       console.error("Failed to generate image variants:", error?.message || error);
     }
+  } else if (resourceType === "video") {
+    try {
+      const { generateVideoThumbnail } = await import("./mediaVariants.js");
+      const generated = await generateVideoThumbnail({
+        key: assetKey,
+        contentType,
+      });
+      thumbnailUrl = generated?.thumbnailUrl || "";
+    } catch (error) {
+      console.error("Failed to generate video thumbnail:", error?.message || error);
+    }
   }
 
   return {
     url,
     publicId: assetKey,
     type: resourceType,
+    ...(thumbnailUrl ? { thumbnailUrl } : {}),
     ...(Object.keys(variants).length ? { variants } : {}),
   };
 };
@@ -425,9 +438,13 @@ const asMediaInput = (input) => {
   if (typeof input === "object") {
     const url = String(input.url || "").trim();
     if (!url) return null;
+    const rawThumb = String(
+      input.thumbnailUrl || input.posterUrl || input.poster || input.thumbnail || ""
+    ).trim();
     return {
       url,
       publicId: String(input.publicId || "").trim(),
+      thumbnailUrl: rawThumb,
       type: normalizeMediaType(input.type),
       signature: String(input.signature || "").trim(),
     };
@@ -473,11 +490,16 @@ export const acceptSignedMediaList = (userId, inputs = [], previousItems = []) =
   for (const entry of list) {
     const parsed = asMediaInput(entry);
     if (!parsed) continue;
+    const safeThumbnail =
+      parsed.thumbnailUrl && isAllowedMediaUrl(parsed.thumbnailUrl)
+        ? parsed.thumbnailUrl
+        : "";
     const previous = prevByUrl.get(parsed.url);
     if (previous) {
       items.push({
         url: previous.url,
         publicId: previous.publicId || parsed.publicId || "",
+        thumbnailUrl: previous.thumbnailUrl || safeThumbnail || "",
         type: normalizeMediaType(previous.type || parsed.type),
       });
       continue;
@@ -488,6 +510,7 @@ export const acceptSignedMediaList = (userId, inputs = [], previousItems = []) =
     items.push({
       url: parsed.url,
       publicId: parsed.publicId,
+      ...(safeThumbnail ? { thumbnailUrl: safeThumbnail } : {}),
       type: parsed.type,
     });
   }

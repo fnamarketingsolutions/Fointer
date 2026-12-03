@@ -1,4 +1,5 @@
 import sharp from "sharp";
+import { extractVideoPoster } from "./mediaWatermark.js";
 import {
   getObjectBytes,
   publicUrlForKey,
@@ -83,4 +84,43 @@ export const generateImageVariants = async ({
   }
 
   return { variants: urls, urls };
+};
+
+const VIDEO_KEY =
+  /^(?<dir>(?:.*\/)?)(?<id>[a-f0-9]{32})\.(?<ext>mp4|mov|webm|m4v|mkv)$/i;
+
+/**
+ * fointer/posts/{id}.mp4 → fointer/posts/{id}_thumb.jpg
+ */
+export const thumbnailKeyFor = (originalKey) => {
+  const match = String(originalKey || "").match(VIDEO_KEY);
+  if (!match?.groups?.id) return null;
+  const dir = match.groups.dir || "";
+  return `${dir}${match.groups.id}_thumb.jpg`;
+};
+
+/**
+ * Extract a frame-1s JPEG thumbnail next to an uploaded S3 video.
+ * Non-fatal if ffmpeg is unavailable or the video cannot be probed.
+ */
+export const generateVideoThumbnail = async ({ key, contentType } = {}) => {
+  const type = String(contentType || "").toLowerCase();
+  if (!type.startsWith("video/")) return { thumbnailUrl: "" };
+  const thumbKey = thumbnailKeyFor(key);
+  if (!thumbKey) return { thumbnailUrl: "" };
+
+  try {
+    const source = await getObjectBytes(key);
+    const jpeg = await extractVideoPoster(source);
+    if (!jpeg?.length) return { thumbnailUrl: "" };
+    await uploadPublicObject({
+      key: thumbKey,
+      body: jpeg,
+      contentType: "image/jpeg",
+    });
+    return { thumbnailUrl: publicUrlForKey(thumbKey) };
+  } catch (error) {
+    console.error("mediaVariants: video thumbnail failed", error?.message || error);
+    return { thumbnailUrl: "" };
+  }
 };

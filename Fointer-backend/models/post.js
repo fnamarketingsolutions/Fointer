@@ -5,6 +5,7 @@ const mediaSchema = new mongoose.Schema(
   {
     url: { type: String, required: true },
     publicId: { type: String, default: "" },
+    thumbnailUrl: { type: String, default: "" },
     type: {
       type: String,
       enum: ["image", "video"],

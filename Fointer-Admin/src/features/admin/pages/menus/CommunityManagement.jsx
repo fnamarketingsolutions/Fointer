@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   LuArrowRight as ArrowRight,
+  LuChevronLeft as ChevronLeft,
+  LuChevronRight as ChevronRight,
   LuRefreshCw as RefreshCw,
   LuSearch as Search,
   LuTrash2 as Trash2,
-  LuUsers as Users
+  LuUsers as Users,
 } from "react-icons/lu";
 import { PageLoader } from "../../../../shared/components/ThemeSpinner";
 import {
@@ -20,6 +22,7 @@ import CsvExportButton from "../../../../shared/components/CsvExportButton";
 import { csvDate } from "../../../../shared/utils/csv";
 
 const TYPE_LABELS = COMMUNITY_TYPE_LABELS;
+const PAGE_SIZE = 25;
 
 const TYPE_FILTERS = [
   { id: "all", label: "All" },
@@ -27,6 +30,13 @@ const TYPE_FILTERS = [
   { id: "private_invite", label: "Invite" },
   { id: "private_request", label: "Request" },
 ];
+
+const EMPTY_COUNTS = {
+  all: 0,
+  public: 0,
+  private_invite: 0,
+  private_request: 0,
+};
 
 function CommunityThumb({ community }) {
   const name = community?.name || "Community";
@@ -52,51 +62,62 @@ export default function CommunityManagement() {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const [communities, setCommunities] = useState([]);
+  const [typeCounts, setTypeCounts] = useState(EMPTY_COUNTS);
+  const [pagination, setPagination] = useState({
+    page: 1,
+    limit: PAGE_SIZE,
+    total: 0,
+    totalPages: 1,
+  });
   const [loading, setLoading] = useState(true);
   const [deleting, setDeleting] = useState(false);
   const [search, setSearch] = useState("");
+  const [searchInput, setSearchInput] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
+  const [page, setPage] = useState(1);
   const [communityToDelete, setCommunityToDelete] = useState(null);
 
   const loadCommunities = useCallback(async () => {
     setLoading(true);
     try {
-      const data = await fetchAllCommunities();
+      const data = await fetchAllCommunities({
+        page,
+        limit: PAGE_SIZE,
+        ...(typeFilter !== "all" ? { type: typeFilter } : {}),
+        ...(search.trim() ? { q: search.trim() } : {}),
+      });
       setCommunities(data?.communities || []);
+      setTypeCounts({ ...EMPTY_COUNTS, ...(data?.typeCounts || {}) });
+      setPagination(
+        data?.pagination || {
+          page,
+          limit: PAGE_SIZE,
+          total: data?.communities?.length || 0,
+          totalPages: 1,
+        }
+      );
     } catch (err) {
       showToast(err?.response?.data?.message || "Failed to load communities.");
+      setCommunities([]);
     } finally {
       setLoading(false);
     }
-  }, [showToast]);
+  }, [page, typeFilter, search, showToast]);
 
   useEffect(() => {
     loadCommunities();
   }, [loadCommunities]);
 
-  const summary = useMemo(() => {
-    const counts = {
-      all: communities.length,
-      public: 0,
-      private_invite: 0,
-      private_request: 0,
-    };
-    for (const community of communities) {
-      if (community.type && counts[community.type] != null) {
-        counts[community.type] += 1;
-      }
-    }
-    return counts;
-  }, [communities]);
-
-  const filteredCommunities = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return communities.filter((c) => {
-      if (typeFilter !== "all" && c.type !== typeFilter) return false;
-      if (!q) return true;
-      return (c.name || "").toLowerCase().includes(q);
-    });
-  }, [communities, search, typeFilter]);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setSearch((current) => {
+        if (current === searchInput) return current;
+        setPage(1);
+        return searchInput;
+      });
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
 
   const openDetail = (community) => {
     navigate(`/communities/${communitySegment(community)}`);
@@ -118,17 +139,21 @@ export default function CommunityManagement() {
     }
   };
 
+  const totalPages = Math.max(1, Number(pagination.totalPages) || 1);
+  const showingCount = communities.length;
+  const filteredTotal = Number(pagination.total) || 0;
+
   return (
     <div className="w-full max-w-3xl mx-auto space-y-5">
       <header className="flex items-start justify-between gap-3">
         <div className="space-y-1 min-w-0">
           <h1 className="text-xl sm:text-2xl font-semibold text-fo-text">
-            Communities ({summary.all})
+            Communities ({typeCounts.all})
           </h1>
           <p className="text-sm text-fo-subtle">
             {search.trim()
-              ? `${filteredCommunities.length} result${filteredCommunities.length === 1 ? "" : "s"} for this search`
-              : `Showing ${filteredCommunities.length} of ${summary[typeFilter] ?? summary.all} communities`}
+              ? `${filteredTotal} result${filteredTotal === 1 ? "" : "s"} for this search`
+              : `Showing ${showingCount} of ${filteredTotal} communities`}
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
@@ -141,7 +166,23 @@ export default function CommunityManagement() {
                 id: "communities",
                 label: "Communities",
                 dateValue: (row) => row.createdAt,
-                loadRows: async () => filteredCommunities,
+                loadRows: async () => {
+                  const all = [];
+                  let nextPage = 1;
+                  let pages = 1;
+                  while (nextPage <= pages && nextPage <= 40) {
+                    const data = await fetchAllCommunities({
+                      page: nextPage,
+                      limit: 100,
+                      ...(typeFilter !== "all" ? { type: typeFilter } : {}),
+                      ...(search.trim() ? { q: search.trim() } : {}),
+                    });
+                    all.push(...(data?.communities || []));
+                    pages = data?.pagination?.totalPages || 1;
+                    nextPage += 1;
+                  }
+                  return all;
+                },
                 columns: [
                   { id: "name", label: "Name", value: (row) => row.name || "" },
                   {
@@ -211,7 +252,10 @@ export default function CommunityManagement() {
             <button
               key={f.id}
               type="button"
-              onClick={() => setTypeFilter(f.id)}
+              onClick={() => {
+                setTypeFilter(f.id);
+                setPage(1);
+              }}
               className={`flex-1 min-w-[4.5rem] py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap ${
                 active
                   ? "bg-[#1A1510] text-fo-accent border border-fo-accent/35"
@@ -219,7 +263,7 @@ export default function CommunityManagement() {
               }`}
             >
               {f.label}
-              {summary[f.id] != null ? ` (${summary[f.id]})` : ""}
+              {typeCounts[f.id] != null ? ` (${typeCounts[f.id]})` : ""}
             </button>
           );
         })}
@@ -233,8 +277,8 @@ export default function CommunityManagement() {
         <input
           type="text"
           placeholder="Search by community name…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          value={searchInput}
+          onChange={(e) => setSearchInput(e.target.value)}
           className="w-full bg-fo-surface border border-fo-border rounded-xl pl-9 pr-3 py-2.5 text-sm text-fo-text placeholder:text-fo-subtle focus:outline-none focus:border-fo-accent/50"
         />
       </div>
@@ -243,15 +287,13 @@ export default function CommunityManagement() {
         <PageLoader minHeight="py-14" size="md" />
       ) : communities.length === 0 ? (
         <div className="border border-dashed border-fo-border rounded-xl py-14 text-center text-sm text-fo-subtle">
-          No communities found.
-        </div>
-      ) : filteredCommunities.length === 0 ? (
-        <div className="border border-dashed border-fo-border rounded-xl py-14 text-center text-sm text-fo-subtle">
-          No communities match your search.
+          {search.trim() || typeFilter !== "all"
+            ? "No communities match your filters."
+            : "No communities found."}
         </div>
       ) : (
         <div className="space-y-2.5">
-          {filteredCommunities.map((c) => (
+          {communities.map((c) => (
             <article
               key={c.id}
               className="group flex items-center gap-3 bg-fo-surface border border-fo-border hover:border-fo-accent/35 rounded-xl p-3.5 sm:p-4 transition-colors"
@@ -308,6 +350,32 @@ export default function CommunityManagement() {
           ))}
         </div>
       )}
+
+      {totalPages > 1 ? (
+        <div className="flex items-center justify-between gap-3 pt-1">
+          <button
+            type="button"
+            disabled={loading || page <= 1}
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            className="inline-flex items-center gap-1 min-h-9 px-3 rounded-lg border border-fo-border text-xs font-medium text-fo-muted hover:text-fo-accent disabled:opacity-40"
+          >
+            <ChevronLeft size={14} />
+            Prev
+          </button>
+          <p className="text-xs text-fo-subtle">
+            Page {page} of {totalPages}
+          </p>
+          <button
+            type="button"
+            disabled={loading || page >= totalPages}
+            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            className="inline-flex items-center gap-1 min-h-9 px-3 rounded-lg border border-fo-border text-xs font-medium text-fo-muted hover:text-fo-accent disabled:opacity-40"
+          >
+            Next
+            <ChevronRight size={14} />
+          </button>
+        </div>
+      ) : null}
 
       <ConfirmDeleteModal
         open={Boolean(communityToDelete)}

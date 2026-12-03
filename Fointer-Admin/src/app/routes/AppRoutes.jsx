@@ -1,12 +1,13 @@
-import { Suspense, lazy } from 'react';
+import { Suspense } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import ProtectedRoute from '../../guards/ProtectedRoute';
 import { PageLoader } from '../../shared/components/ThemeSpinner';
+import { lazyWithRetry } from '../../shared/utils/lazyWithRetry';
 
-const AdminLogin = lazy(() =>
+const AdminLogin = lazyWithRetry(() =>
   import('../../features/auth/components/AdminLogin')
 );
-const AdminDashboard = lazy(() =>
+const AdminDashboard = lazyWithRetry(() =>
   import('../../features/admin/pages/AdminDashboard')
 );
 

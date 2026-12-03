@@ -110,14 +110,23 @@ export const getMyEntitlement = async (req, res) => {
 export const getAdsConfig = async (req, res) => {
   try {
     let adFreeActive = false;
+    let viewer = null;
     if (req.user?._id) {
       const result = await getPublicEntitlementForUser(req.user._id);
       adFreeActive = result.adFreeActive;
+      viewer = {
+        country: req.user.country || "",
+        state: req.user.state || "",
+        city: req.user.city || "",
+        zipCode: req.user.zipCode || "",
+        ageRange: req.user.ageRange || "",
+        gender: req.user.gender || "",
+      };
     }
     const settings = await getAdPlacementSettings();
     return res.json({
       success: true,
-      ads: buildPublicAdsConfig({ settings, adFreeActive }),
+      ads: await buildPublicAdsConfig({ settings, adFreeActive, viewer }),
     });
   } catch (error) {
     return sendServerError(res, error, "Failed to load ads configuration.");

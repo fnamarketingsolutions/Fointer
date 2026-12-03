@@ -84,6 +84,8 @@ communitySchema.index({ type: 1, createdAt: -1 });
 communitySchema.index({ type: 1, memberCount: -1, createdAt: -1 });
 communitySchema.index({ owner: 1, createdAt: -1 });
 communitySchema.index({ channel: 1, type: 1 });
+communitySchema.index({ createdAt: -1 });
+communitySchema.index({ name: 1 });
 
 const Community = mongoose.model("Community", communitySchema);
 

@@ -110,6 +110,8 @@ export default function FeedPostRow({
   inlineComment = true,
   onCommentPosted,
   preview = false,
+  /** Eager-load first media slides (feed: only first 1–2 posts). */
+  mediaPriority = false,
 }) {
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
@@ -353,6 +355,7 @@ export default function FeedPostRow({
                 counterOverlay={media.length > 1}
                 heightClass="aspect-video"
                 autoPlayOnView
+                eagerCount={mediaPriority ? 2 : 0}
               />
             </div>
           </div>

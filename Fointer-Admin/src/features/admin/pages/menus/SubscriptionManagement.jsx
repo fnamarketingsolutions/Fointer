@@ -19,6 +19,7 @@ import { useToast } from '../../../../shared/components/feedback/ToastContext';
 import { getErrorMessage } from '../../../../shared/utils/errors';
 import CsvExportButton from '../../../../shared/components/CsvExportButton';
 import { csvDate } from '../../../../shared/utils/csv';
+import AdCampaignsPanel from './AdCampaignsPanel';
 
 const PLACEMENT_LABELS = {
   home_feed: 'Home feed',
@@ -26,6 +27,12 @@ const PLACEMENT_LABELS = {
   marketplace_browse: 'Marketplace browse',
   feed_banner: 'Feed banner',
 };
+
+const ensureAdsShape = (settings) => ({
+  ...settings,
+  adsenseSlots: settings?.adsenseSlots || {},
+  placements: settings?.placements || {},
+});
 
 const StatusDot = ({ ok, label }) => (
   <span className="inline-flex items-center gap-1.5 text-xs">
@@ -60,7 +67,7 @@ export default function SubscriptionManagement() {
       setPlan(plansRes?.plans?.[0] || null);
       setSubscribers(subsRes?.subscribers || []);
       setTransactions(txRes?.transactions || []);
-      setAds(adsRes?.settings || null);
+      setAds(adsRes?.settings ? ensureAdsShape(adsRes.settings) : null);
       setIntegration(adsRes?.integration || null);
     } catch (error) {
       showToast(getErrorMessage(error, 'Failed to load subscription admin data.'));
@@ -94,7 +101,9 @@ export default function SubscriptionManagement() {
     setSavingAds(true);
     try {
       const result = await updateAdminAdsSettings(ads);
-      setAds(result?.settings || ads);
+      setAds(
+        result?.settings ? ensureAdsShape(result.settings) : ensureAdsShape(ads)
+      );
       setIntegration(result?.integration || integration);
       showToast('Advertising settings saved.');
     } catch (error) {
@@ -122,8 +131,8 @@ export default function SubscriptionManagement() {
           </h1>
           <p className="mt-1 text-sm text-fo-subtle">
             Monthly ad-free plan, subscriber visibility, and third-party ad
-            placement controls. Provider secrets stay in server environment
-            variables.
+            placement controls (AdSense or custom image/video). Provider
+            secrets stay in server environment variables.
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
@@ -220,8 +229,14 @@ export default function SubscriptionManagement() {
             label={`iOS / App Store ${integration?.billing?.ios?.configured ? 'ready' : 'needs Apple API key'}`}
           />
           <StatusDot
-            ok={Boolean(integration?.advertising?.adsenseConfigured)}
-            label={`Web ads ${integration?.advertising?.adsenseConfigured ? 'configured' : 'needs AdSense client/slots'}`}
+            ok={Boolean(integration?.advertising?.adsConfigured)}
+            label={`Web ads ${
+              integration?.advertising?.adsConfigured
+                ? 'configured'
+                : ads?.webProvider === 'custom'
+                  ? 'needs active campaign'
+                  : 'needs AdSense client/slots'
+            }`}
           />
         </div>
       </section>
@@ -355,8 +370,9 @@ export default function SubscriptionManagement() {
             Advertising placements
           </h2>
           <p className="text-xs text-fo-subtle">
-            Only third-party display ads. Sponsored Marketplace Listings are
-            managed separately under Sponsorships.
+            Third-party display ads only. Choose AdSense for network ads, or
+            Custom for multi-campaign image/video ads with location and age
+            targeting. Sponsored Marketplace Listings stay under Sponsorships.
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label className="text-xs space-y-1">
@@ -370,23 +386,34 @@ export default function SubscriptionManagement() {
               >
                 <option value="none">None</option>
                 <option value="google_adsense">Google AdSense</option>
-                <option value="custom">Custom</option>
+                <option value="custom">Custom image / video</option>
               </select>
             </label>
-            <label className="text-xs space-y-1">
-              <span className="text-fo-subtle">AdSense client id (ca-pub-…)</span>
-              <input
-                className="w-full rounded-lg border border-fo-border bg-fo-bg px-3 py-2 text-sm"
-                value={ads.adsenseClientId || ''}
-                onChange={(e) =>
-                  setAds((a) => ({ ...a, adsenseClientId: e.target.value }))
-                }
-              />
-            </label>
+            {ads.webProvider === 'google_adsense' ? (
+              <label className="text-xs space-y-1">
+                <span className="text-fo-subtle">AdSense client id (ca-pub-…)</span>
+                <input
+                  className="w-full rounded-lg border border-fo-border bg-fo-bg px-3 py-2 text-sm"
+                  value={ads.adsenseClientId || ''}
+                  onChange={(e) =>
+                    setAds((a) => ({ ...a, adsenseClientId: e.target.value }))
+                  }
+                />
+              </label>
+            ) : (
+              <p className="text-xs text-fo-subtle self-end pb-2">
+                {ads.webProvider === 'custom'
+                  ? 'Enable placements below, then manage targeted campaigns in the section under this form.'
+                  : 'Select a provider to configure placements.'}
+              </p>
+            )}
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {Object.keys(PLACEMENT_LABELS).map((id) => (
-              <div key={id} className="rounded-lg border border-fo-border p-3 space-y-2">
+              <div
+                key={id}
+                className="rounded-lg border border-fo-border p-3 space-y-2"
+              >
                 <label className="inline-flex items-center gap-2 text-sm">
                   <input
                     type="checkbox"
@@ -403,20 +430,29 @@ export default function SubscriptionManagement() {
                   />
                   Enable {PLACEMENT_LABELS[id]}
                 </label>
-                <input
-                  placeholder="AdSense slot id"
-                  className="w-full rounded-lg border border-fo-border bg-fo-bg px-3 py-2 text-xs"
-                  value={ads.adsenseSlots?.[id] || ''}
-                  onChange={(e) =>
-                    setAds((a) => ({
-                      ...a,
-                      adsenseSlots: {
-                        ...(a.adsenseSlots || {}),
-                        [id]: e.target.value,
-                      },
-                    }))
-                  }
-                />
+
+                {ads.webProvider === 'google_adsense' ? (
+                  <input
+                    placeholder="AdSense slot id"
+                    className="w-full rounded-lg border border-fo-border bg-fo-bg px-3 py-2 text-xs"
+                    value={ads.adsenseSlots?.[id] || ''}
+                    onChange={(e) =>
+                      setAds((a) => ({
+                        ...a,
+                        adsenseSlots: {
+                          ...(a.adsenseSlots || {}),
+                          [id]: e.target.value,
+                        },
+                      }))
+                    }
+                  />
+                ) : null}
+
+                {ads.webProvider === 'custom' ? (
+                  <p className="text-[11px] text-fo-subtle">
+                    Creatives and targeting are managed per campaign below.
+                  </p>
+                ) : null}
               </div>
             ))}
           </div>
@@ -430,6 +466,8 @@ export default function SubscriptionManagement() {
           </button>
         </form>
       ) : null}
+
+      {ads?.webProvider === 'custom' ? <AdCampaignsPanel /> : null}
 
       <section className="rounded-xl border border-fo-border bg-fo-surface p-4 space-y-3 overflow-x-auto">
         <h2 className="text-sm font-semibold">Subscribers</h2>

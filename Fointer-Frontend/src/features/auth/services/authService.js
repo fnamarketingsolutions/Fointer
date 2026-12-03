@@ -5,6 +5,16 @@ export const signupUser = async (data) => {
   return response.data;
 };
 
+export const checkUsernameAvailability = async ({ username, name } = {}) => {
+  const response = await api.get('/auth/username-available', {
+    params: {
+      username: String(username || '').trim(),
+      name: String(name || '').trim(),
+    },
+  });
+  return response.data;
+};
+
 export const loginUser = async (data) => {
   const response = await api.post(`/auth/login`, data);
   return response.data;

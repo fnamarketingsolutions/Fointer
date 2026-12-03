@@ -41,6 +41,53 @@ const loadAdsenseScript = (clientId) => {
   return adsenseScriptPromise;
 };
 
+const CustomCreative = ({ creative, format }) => {
+  if (!creative?.mediaUrl) return null;
+  const isVideo = creative.mediaType === 'video';
+  const media = isVideo ? (
+    <video
+      src={creative.mediaUrl}
+      className="h-full w-full object-cover"
+      controls
+      playsInline
+      muted
+      loop
+      preload="metadata"
+      aria-label={creative.altText || 'Advertisement'}
+    />
+  ) : (
+    <img
+      src={creative.mediaUrl}
+      alt={creative.altText || 'Advertisement'}
+      className="h-full w-full object-cover"
+      loading="lazy"
+    />
+  );
+
+  const frame = (
+    <div
+      className={`w-full overflow-hidden bg-fo-surface-2 ${
+        format === 'horizontal' ? 'aspect-[6/1] min-h-[72px]' : 'aspect-video'
+      }`}
+    >
+      {media}
+    </div>
+  );
+
+  if (!creative.clickUrl) return frame;
+
+  return (
+    <a
+      href={creative.clickUrl}
+      target="_blank"
+      rel="noopener noreferrer sponsored"
+      className="block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fo-accent/40"
+    >
+      {frame}
+    </a>
+  );
+};
+
 export default function ThirdPartyAdSlot({
   placement,
   className = '',
@@ -55,16 +102,21 @@ export default function ThirdPartyAdSlot({
   const clientId = ads?.adsenseClientId || '';
   const slotId = ads?.slots?.[placement] || '';
   const provider = ads?.provider || 'none';
+  const creative = ads?.creatives?.[placement] || null;
   const size = SLOT_SIZE[format] || SLOT_SIZE.rectangle;
 
   useEffect(() => {
     pushAttempted.current = false;
     setStatus('idle');
-  }, [placement, clientId, slotId, show]);
+  }, [placement, clientId, slotId, show, provider, creative?.mediaUrl]);
 
   useEffect(() => {
-    if (!show || provider === 'none' || !clientId || !slotId) {
-      setStatus(show ? 'unconfigured' : 'hidden');
+    if (!show || provider !== 'google_adsense' || !clientId || !slotId) {
+      if (provider === 'custom' && creative?.mediaUrl) {
+        setStatus('ready');
+      } else {
+        setStatus(show ? 'unconfigured' : 'hidden');
+      }
       return undefined;
     }
 
@@ -91,9 +143,31 @@ export default function ThirdPartyAdSlot({
     return () => {
       cancelled = true;
     };
-  }, [show, provider, clientId, slotId]);
+  }, [show, provider, clientId, slotId, creative?.mediaUrl]);
 
   if (!show) return null;
+
+  if (provider === 'custom') {
+    if (!creative?.mediaUrl) return null;
+    return (
+      <aside
+        className={`fointer-third-party-ad w-full max-w-full min-w-0 border border-dashed border-fo-border/80 rounded-xl bg-fo-surface/60 ${className}`}
+        aria-label="Advertisement"
+        data-ad-placement={placement}
+        data-ad-category="third_party_display"
+        data-ad-provider="custom"
+        data-ad-status={status}
+      >
+        <div className="px-2 py-1 text-[10px] uppercase tracking-wide text-fo-subtle border-b border-fo-border/60">
+          Advertisement
+        </div>
+        <div className="fointer-third-party-ad__frame w-full max-w-full min-w-0 overflow-clip">
+          <CustomCreative creative={creative} format={format} />
+        </div>
+      </aside>
+    );
+  }
+
   if (provider === 'none' || !clientId || !slotId) return null;
 
   return (

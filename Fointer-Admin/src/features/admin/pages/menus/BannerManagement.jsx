@@ -18,6 +18,7 @@ import { uploadMedia } from "../../../../api/uploads";
 import AdminActionBtn from "../../../../shared/components/AdminActionBtn";
 import ConfirmDeleteModal from "../../../../shared/components/modals/ConfirmDeleteModal";
 import { useToast } from "../../../../shared/components/feedback/ToastContext";
+import SharedMediaThumb from "../../../../shared/components/media/SharedMediaThumb";
 import { getErrorMessage } from "../../../../shared/utils/errors";
 import { timeAgo } from "../../../../shared/utils/date";
 
@@ -291,9 +292,10 @@ export default function BannerManagement() {
               <span className="text-xs font-semibold text-fo-text">Image</span>
               <div className="relative overflow-hidden rounded-xl border border-fo-border bg-fo-surface-hover h-36">
                 {form.imageUrl ? (
-                  <img
+                  <SharedMediaThumb
                     src={form.imageUrl}
-                    alt=""
+                    width={640}
+                    loading="eager"
                     className="w-full h-full object-cover"
                   />
                 ) : (
@@ -404,9 +406,9 @@ export default function BannerManagement() {
               >
                 <div className="w-24 h-14 rounded-lg overflow-hidden bg-fo-surface-hover border border-fo-border shrink-0">
                   {banner.imageUrl ? (
-                    <img
+                    <SharedMediaThumb
                       src={banner.imageUrl}
-                      alt=""
+                      width={240}
                       className="w-full h-full object-cover"
                     />
                   ) : null}

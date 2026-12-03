@@ -1,10 +1,15 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FiEye, FiEyeOff } from 'react-icons/fi';
 import {
   LuArrowLeft as ArrowLeft,
 } from 'react-icons/lu';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { signupUser, resendVerificationEmail, verifyEmailOtp } from '../../../api/auth';
+import {
+  signupUser,
+  resendVerificationEmail,
+  verifyEmailOtp,
+  checkUsernameAvailability,
+} from '../../../api/auth';
 import { useAuth } from '../../../context/AuthContext';
 import { useSocialAuth } from '../hooks/useSocialAuth';
 import { useToast } from '../../../shared/components/feedback/ToastContext';
@@ -25,6 +30,26 @@ const STEPS = [
   { id: 'account', label: 'Account' },
   { id: 'verify', label: 'Verify' },
 ];
+
+const sanitizeUsernameInput = (value) =>
+  String(value || '')
+    .trim()
+    .replace(/^@+/, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9._]/g, '')
+    .slice(0, 30);
+
+const suggestFromName = (name) => {
+  const parts = String(name || '')
+    .trim()
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+    .slice(0, 2);
+  if (!parts.length) return '';
+  if (parts.length === 1) return parts[0].slice(0, 30);
+  return `${parts[0]}_${parts[1]}`.slice(0, 30);
+};
 
 export default function SignUp() {
   const navigate = useNavigate();
@@ -57,6 +82,14 @@ export default function SignUp() {
   const [otp, setOtp] = useState('');
   const [verifyLoading, setVerifyLoading] = useState(false);
   const [resendLoading, setResendLoading] = useState(false);
+  const [usernameStatus, setUsernameStatus] = useState({
+    checking: false,
+    available: null,
+    message: '',
+    suggestions: [],
+  });
+  const usernameCheckRef = useRef(0);
+  const usernameTouchedRef = useRef(false);
 
   const activeVerificationEmail = verificationEmail || pendingVerification?.email || '';
 
@@ -99,12 +132,95 @@ export default function SignUp() {
       else clearStoredReferralCode();
       return;
     }
+    if (name === 'username') {
+      usernameTouchedRef.current = true;
+      setFormData((current) => ({
+        ...current,
+        username: sanitizeUsernameInput(value),
+      }));
+      return;
+    }
+    if (name === 'name') {
+      const nextName = value;
+      setFormData((current) => {
+        const next = { ...current, name: nextName };
+        if (!usernameTouchedRef.current || !current.username.trim()) {
+          next.username = suggestFromName(nextName);
+        }
+        return next;
+      });
+      return;
+    }
     setFormData((current) => ({ ...current, [name]: value }));
+  };
+
+  useEffect(() => {
+    const username = formData.username.trim();
+    if (step !== 'account' || username.length < 3) {
+      setUsernameStatus({
+        checking: false,
+        available: null,
+        message: '',
+        suggestions: [],
+      });
+      return undefined;
+    }
+
+    const requestId = ++usernameCheckRef.current;
+    setUsernameStatus((current) => ({ ...current, checking: true }));
+    const timer = window.setTimeout(async () => {
+      try {
+        const data = await checkUsernameAvailability({
+          username,
+          name: formData.name,
+        });
+        if (requestId !== usernameCheckRef.current) return;
+        setUsernameStatus({
+          checking: false,
+          available: Boolean(data?.available),
+          message: data?.message || '',
+          suggestions: Array.isArray(data?.suggestions) ? data.suggestions : [],
+        });
+      } catch (error) {
+        if (requestId !== usernameCheckRef.current) return;
+        setUsernameStatus({
+          checking: false,
+          available: false,
+          message:
+            error?.response?.data?.message ||
+            'Could not check username. Try again.',
+          suggestions: Array.isArray(error?.response?.data?.suggestions)
+            ? error.response.data.suggestions
+            : [],
+        });
+      }
+    }, 400);
+
+    return () => window.clearTimeout(timer);
+  }, [formData.username, formData.name, step]);
+
+  const applySuggestedUsername = (value) => {
+    usernameTouchedRef.current = true;
+    setFormData((current) => ({
+      ...current,
+      username: sanitizeUsernameInput(value),
+    }));
   };
 
   const validateAccount = () => {
     if (!formData.username.trim() || !formData.name.trim() || !formData.email.trim()) {
       showToast('Please fill in all account fields.');
+      return false;
+    }
+    if (formData.username.trim().length < 3) {
+      showToast('Username must be at least 3 characters.');
+      return false;
+    }
+    if (usernameStatus.available === false) {
+      showToast(
+        usernameStatus.message ||
+          "Choose a different username. It's already taken."
+      );
       return false;
     }
     if (formData.password.length < 8) {
@@ -160,7 +276,16 @@ export default function SignUp() {
         showToast(response?.message || 'Sign up failed.');
       }
     } catch (error) {
-      showToast(error?.response?.data?.message || 'Sign up failed. Please try again.');
+      const data = error?.response?.data;
+      if (Array.isArray(data?.suggestions) && data.suggestions.length) {
+        setUsernameStatus({
+          checking: false,
+          available: false,
+          message: data.message || "Choose a different username. It's already taken.",
+          suggestions: data.suggestions,
+        });
+      }
+      showToast(data?.message || 'Sign up failed. Please try again.');
     } finally {
       setEmailLoading(false);
     }
@@ -320,7 +445,7 @@ Discover your people. Find where you belong.  </p>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label className="block text-xs font-medium text-fo-muted uppercase tracking-wider mb-1.5">
-                  Username
+                  Username <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="text"
@@ -328,14 +453,61 @@ Discover your people. Find where you belong.  </p>
                   value={formData.username}
                   onChange={handleChange}
                   placeholder="john_doe"
+                  autoComplete="username"
+                  autoCapitalize="off"
+                  autoCorrect="off"
+                  spellCheck={false}
                   required
-                  className={inputClass}
+                  minLength={3}
+                  maxLength={30}
+                  className={`${inputClass} lowercase`}
                 />
+                <p className="mt-1.5 text-[11px] text-fo-subtle">
+                  Lowercase only. Letters, numbers, underscores, and dots. No
+                  spaces.
+                </p>
+                {usernameStatus.checking ? (
+                  <p className="mt-1.5 text-[11px] text-fo-subtle">
+                    Checking username…
+                  </p>
+                ) : null}
+                {!usernameStatus.checking &&
+                usernameStatus.available === true ? (
+                  <p className="mt-1.5 text-[11px] text-emerald-600">
+                    Username is available.
+                  </p>
+                ) : null}
+                {!usernameStatus.checking &&
+                usernameStatus.available === false ? (
+                  <div className="mt-1.5 space-y-1.5">
+                    <p className="text-[11px] text-red-500">
+                      {usernameStatus.message ||
+                        "Choose a different username. It's already taken."}
+                    </p>
+                    {usernameStatus.suggestions.length ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        <span className="text-[11px] text-fo-subtle">
+                          Try:
+                        </span>
+                        {usernameStatus.suggestions.map((suggestion) => (
+                          <button
+                            key={suggestion}
+                            type="button"
+                            onClick={() => applySuggestedUsername(suggestion)}
+                            className="rounded-full border border-fo-border px-2 py-0.5 text-[11px] text-fo-text hover:border-fo-brand hover:text-fo-brand"
+                          >
+                            {suggestion}
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
               </div>
 
               <div>
                 <label className="block text-xs font-medium text-fo-muted uppercase tracking-wider mb-1.5">
-                  Full Name
+                  Full Name <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="text"
@@ -350,7 +522,7 @@ Discover your people. Find where you belong.  </p>
 
               <div>
                 <label className="block text-xs font-medium text-fo-muted uppercase tracking-wider mb-1.5">
-                  Email Address
+                  Email Address <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="email"
@@ -365,7 +537,7 @@ Discover your people. Find where you belong.  </p>
 
               <div>
                 <label className="block text-xs font-medium text-fo-muted uppercase tracking-wider mb-1.5">
-                  Password
+                  Password <span className="text-red-500">*</span>
                 </label>
                 <div className="relative">
                   <input
@@ -390,7 +562,7 @@ Discover your people. Find where you belong.  </p>
 
               <div>
                 <label className="block text-xs font-medium text-fo-muted uppercase tracking-wider mb-1.5">
-                  Confirm Password
+                  Confirm Password <span className="text-red-500">*</span>
                 </label>
                 <div className="relative">
                   <input

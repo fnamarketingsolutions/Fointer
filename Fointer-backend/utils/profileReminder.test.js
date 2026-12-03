@@ -2,8 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   PROFILE_REMINDER_INTERVAL_MS,
+  PROFILE_REMIND_LATER_MAX,
+  canDismissProfilePrompt,
   isProfileReminderRecipient,
   profileReminderDue,
+  readProfileRemindLaterCount,
 } from "./profileReminder.js";
 
 const member = (overrides = {}) => ({
@@ -14,6 +17,9 @@ const member = (overrides = {}) => ({
   gender: "",
   ageRange: "",
   zipCode: "",
+  city: "",
+  state: "",
+  country: "",
   ...overrides,
 });
 
@@ -22,9 +28,25 @@ test("a finished profile is not reminded", () => {
     gender: "Female",
     ageRange: "25–34 years",
     zipCode: "110001",
+    city: "New Delhi",
+    state: "Delhi",
+    country: "India",
   });
   assert.equal(isProfileReminderRecipient(user), false);
   assert.equal(profileReminderDue(user), false);
+});
+
+test("a profile without city, state, or country is still reminded", () => {
+  assert.equal(
+    isProfileReminderRecipient(
+      member({
+        gender: "Female",
+        ageRange: "25–34 years",
+        zipCode: "110001",
+      })
+    ),
+    true
+  );
 });
 
 test("the first reminder is due the day a verified account is created", () => {
@@ -40,4 +62,14 @@ test("the next reminder waits six days after the last one", () => {
   assert.equal(profileReminderDue(member({ profileReminderSentAt: sentAt }), now), false);
   const dueAt = new Date(now - PROFILE_REMINDER_INTERVAL_MS);
   assert.equal(profileReminderDue(member({ profileReminderSentAt: dueAt }), now), true);
+});
+
+test("remind me later is capped at three across devices", () => {
+  assert.equal(canDismissProfilePrompt(member()), true);
+  assert.equal(canDismissProfilePrompt(member({ profileRemindLaterCount: 2 })), true);
+  assert.equal(canDismissProfilePrompt(member({ profileRemindLaterCount: 3 })), false);
+  assert.equal(
+    readProfileRemindLaterCount(member({ profileRemindLaterCount: 40 })),
+    PROFILE_REMIND_LATER_MAX
+  );
 });

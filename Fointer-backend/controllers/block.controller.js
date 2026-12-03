@@ -1,7 +1,7 @@
 import User from "../models/user.js";
 import UserBlock from "../models/userBlock.js";
 import { sendServerError } from "../utils/safeError.js";
-import { normalizeUsername } from "./user.controller.js";
+import { findUserByUsername, normalizeUsername } from "../utils/username.js";
 import { parseObjectIdInput } from "../utils/shortCode.js";
 
 const formatBlockedUser = (user) => ({
@@ -86,7 +86,10 @@ const resolveTargetUser = async (req) => {
     return User.findById(parsedUserId).select("username name avatar status");
   }
   if (username) {
-    return User.findOne({ username }).select("username name avatar status");
+    return findUserByUsername(username, {
+      select: "username name avatar status",
+      status: null,
+    });
   }
   return null;
 };

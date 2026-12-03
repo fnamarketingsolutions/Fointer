@@ -24,6 +24,9 @@ const reminderFilter = (now) => ({
         { gender: { $in: [null, ""] } },
         { ageRange: { $in: [null, ""] } },
         { zipCode: { $in: [null, ""] } },
+        { city: { $in: [null, ""] } },
+        { state: { $in: [null, ""] } },
+        { country: { $in: [null, ""] } },
       ],
     },
     {

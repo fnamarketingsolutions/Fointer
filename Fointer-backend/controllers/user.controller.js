@@ -1,11 +1,11 @@
-import User from "../models/user.js";
 import { buildPublicProfilePayload } from "../utils/publicProfilePayload.js";
 import { sendServerError } from "../utils/safeError.js";
+import {
+  findUserByUsername,
+  normalizeUsername,
+} from "../utils/username.js";
 
-export const normalizeUsername = (value) =>
-  String(value || "")
-    .trim()
-    .replace(/^@+/, "");
+export { normalizeUsername };
 
 export const getPublicProfile = async (req, res) => {
   try {
@@ -17,12 +17,10 @@ export const getPublicProfile = async (req, res) => {
       });
     }
 
-    const user = await User.findOne({
-      username,
-      status: "active",
-    }).select(
-      "username name avatar bio interests city state country ageRange createdAt status hideFollowersList hideFollowingList"
-    );
+    const user = await findUserByUsername(username, {
+      select:
+        "username name avatar bio interests city state country ageRange createdAt status hideFollowersList hideFollowingList",
+    });
 
     if (!user) {
       return res.status(404).json({

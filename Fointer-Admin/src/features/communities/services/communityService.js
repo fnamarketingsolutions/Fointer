@@ -2,8 +2,8 @@ import api from '../../../shared/services/http/client';
 
 /** Admin-used community APIs only (member invite/join/mine helpers removed). */
 
-export const fetchAllCommunities = async () => {
-  const response = await api.get('/communities');
+export const fetchAllCommunities = async (params = {}) => {
+  const response = await api.get('/communities', { params });
   return response.data;
 };
 

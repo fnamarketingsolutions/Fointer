@@ -51,6 +51,14 @@ const TABS = [
   { id: "referral", label: "Referral Link" },
 ];
 
+const sanitizeUsernameInput = (value) =>
+  String(value || "")
+    .trim()
+    .replace(/^@+/, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9._]/g, "")
+    .slice(0, 30);
+
 const EMPTY_FORM = {
   name: "",
   username: "",
@@ -94,7 +102,7 @@ const listLinkClass =
 function formFromProfile(p) {
   return {
     name: p?.name || "",
-    username: p?.username || "",
+    username: sanitizeUsernameInput(p?.username),
     bio: p?.bio || "",
     interests: (p?.interests || []).join(", "),
     city: p?.city || "",
@@ -210,6 +218,18 @@ export default function Profile() {
       showToast(ageError);
       return;
     }
+    if (!String(form.country || "").trim()) {
+      showToast("Country is required.");
+      return;
+    }
+    if (!String(form.state || "").trim()) {
+      showToast("State is required.");
+      return;
+    }
+    if (!String(form.city || "").trim()) {
+      showToast("City is required.");
+      return;
+    }
     const postalError = postalCodeError(form.zipCode);
     if (postalError) {
       showToast(postalError);
@@ -218,7 +238,7 @@ export default function Profile() {
 
     const next = {
       name: form.name.trim(),
-      username: form.username.trim().replace(/^@+/, ""),
+      username: sanitizeUsernameInput(form.username),
       bio: form.bio.trim(),
       interests: interestList,
       city: form.city.trim(),
@@ -592,7 +612,7 @@ export default function Profile() {
             <div className="grid sm:grid-cols-2 gap-4">
               <div>
                 <label htmlFor="profile-name" className={labelClass}>
-                  Display name
+                  Display name <span className="text-red-500">*</span>
                 </label>
                 <input
                   id="profile-name"
@@ -605,22 +625,34 @@ export default function Profile() {
               </div>
               <div>
                 <label htmlFor="profile-username" className={labelClass}>
-                  Username
+                  Username <span className="text-red-500">*</span>
                 </label>
                 <input
                   id="profile-username"
                   value={form.username}
                   onChange={(e) =>
-                    setForm((p) => ({ ...p, username: e.target.value }))
+                    setForm((p) => ({
+                      ...p,
+                      username: sanitizeUsernameInput(e.target.value),
+                    }))
                   }
-                  className={fieldClass}
+                  autoCapitalize="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  minLength={3}
+                  maxLength={30}
+                  className={`${fieldClass} lowercase`}
                 />
+                <p className="mt-1 text-[11px] text-fo-subtle">
+                  Lowercase only. Letters, numbers, underscores, and dots. No
+                  spaces.
+                </p>
               </div>
             </div>
 
             <div>
               <label htmlFor="profile-email" className={labelClass}>
-                Email
+                Email <span className="text-red-500">*</span>
               </label>
               <input
                 id="profile-email"
@@ -669,7 +701,7 @@ export default function Profile() {
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
                   <label htmlFor="profile-gender" className={labelClass}>
-                    Gender
+                    Gender <span className="text-red-500">*</span>
                   </label>
                   <select
                     id="profile-gender"
@@ -688,7 +720,7 @@ export default function Profile() {
                 </div>
                 <div>
                   <label htmlFor="profile-age-range" className={labelClass}>
-                    Age range
+                    Age range <span className="text-red-500">*</span>
                   </label>
                   <select
                     id="profile-age-range"
@@ -722,6 +754,7 @@ export default function Profile() {
                 }
                 inputClass={fieldClass}
                 labelClass={labelClass}
+                locationRequired
               />
             </div>
 

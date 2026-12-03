@@ -1,11 +1,26 @@
 export const PROFILE_REMINDER_INTERVAL_MS = 6 * 24 * 60 * 60 * 1000;
 
+/** After this many "Remind me later" taps, only Complete remains. */
+export const PROFILE_REMIND_LATER_MAX = 3;
+
 export const isProfileIdentityComplete = (user) =>
   Boolean(
     String(user?.gender || "").trim()
     && String(user?.ageRange || "").trim()
     && String(user?.zipCode || "").trim()
+    && String(user?.city || "").trim()
+    && String(user?.state || "").trim()
+    && String(user?.country || "").trim()
   );
+
+export const readProfileRemindLaterCount = (user) => {
+  const raw = Number(user?.profileRemindLaterCount);
+  if (!Number.isFinite(raw) || raw < 0) return 0;
+  return Math.min(PROFILE_REMIND_LATER_MAX, Math.floor(raw));
+};
+
+export const canDismissProfilePrompt = (user) =>
+  readProfileRemindLaterCount(user) < PROFILE_REMIND_LATER_MAX;
 
 /** Verified members with an unfinished profile. Completed profiles are excluded. */
 export const isProfileReminderRecipient = (user) => {

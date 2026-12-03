@@ -8,7 +8,10 @@ import {
 import { fetchMyReferrals } from "../../../api/referrals";
 import { useToast } from "../../../shared/components/feedback/ToastContext";
 import ThemeSpinner from "../../../shared/components/ThemeSpinner";
-import { normalizeUsername } from "../../../shared/services/profileLinks";
+import {
+  normalizeUsername,
+  userProfilePath,
+} from "../../../shared/services/profileLinks";
 import ProfileAvatar from "../../../shared/components/ProfileAvatar";
 import { Link } from "react-router-dom";
 import { timeAgo } from "../../../shared/utils/date";
@@ -183,7 +186,7 @@ export default function InviteFriendsCard() {
                     <div className="min-w-0 flex-1">
                       {handle ? (
                         <Link
-                          to={`/users/${handle}`}
+                          to={userProfilePath(handle) || `/users/${encodeURIComponent(handle)}`}
                           className="text-xs font-semibold text-fo-text hover:text-fo-accent truncate block"
                         >
                           {label}

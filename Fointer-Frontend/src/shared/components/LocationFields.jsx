@@ -46,7 +46,11 @@ export default function LocationFields({
   labelClass,
   showAddress = true,
   showPostal = true,
+  postalRequired = false,
+  locationRequired = false,
 }) {
+  const placeRequired = Boolean(locationRequired);
+  const zipRequired = Boolean(locationRequired || postalRequired);
   const [countries, setCountries] = useState([]);
   const [countriesLoading, setCountriesLoading] = useState(true);
   const [states, setStates] = useState([]);
@@ -282,12 +286,14 @@ export default function LocationFields({
       <div>
         <label className={labelClass} htmlFor="location-country">
           Country
+          {placeRequired ? <span className="text-red-500"> *</span> : null}
         </label>
         <select
           id="location-country"
           value={selectCountry}
           onChange={(event) => setCountry(event.target.value)}
           disabled={countriesLoading}
+          required={placeRequired}
           className={inputClass}
         >
           <option value="">
@@ -328,6 +334,7 @@ export default function LocationFields({
         <div>
           <label className={labelClass} htmlFor="location-postal">
             Postal code
+            {zipRequired ? <span className="text-red-500"> *</span> : null}
           </label>
           <input
             id="location-postal"
@@ -335,6 +342,7 @@ export default function LocationFields({
             value={value.zipCode || ""}
             onChange={(event) => setZip(event.target.value)}
             placeholder="Postal or ZIP code"
+            required={zipRequired}
             className={inputClass}
           />
           <p className="mt-1 text-[11px] text-fo-subtle">
@@ -352,6 +360,7 @@ export default function LocationFields({
         <div>
           <label className={labelClass} htmlFor="location-state">
             State
+            {placeRequired ? <span className="text-red-500"> *</span> : null}
           </label>
           {stateIsText ? (
             <input
@@ -359,6 +368,7 @@ export default function LocationFields({
               value={value.state}
               onChange={(event) => setState(event.target.value)}
               placeholder="State / province"
+              required={placeRequired}
               className={inputClass}
             />
           ) : (
@@ -367,6 +377,7 @@ export default function LocationFields({
               value={selectState}
               onChange={(event) => setState(event.target.value)}
               disabled={!selectCountry || statesLoading}
+              required={placeRequired}
               className={inputClass}
             >
               <option value="">
@@ -387,6 +398,7 @@ export default function LocationFields({
         <div>
           <label className={labelClass} htmlFor="location-city">
             City
+            {placeRequired ? <span className="text-red-500"> *</span> : null}
           </label>
           {cityOptions.length > 0 ? (
             <select
@@ -397,6 +409,7 @@ export default function LocationFields({
                 onChange({ ...value, city: event.target.value });
               }}
               disabled={!selectState || citiesLoading}
+              required={placeRequired}
               className={inputClass}
             >
               <option value="">
@@ -418,6 +431,7 @@ export default function LocationFields({
               }}
               placeholder={selectState ? "City" : "Select a state first"}
               disabled={!selectState && !stateIsText}
+              required={placeRequired}
               className={inputClass}
             />
           )}

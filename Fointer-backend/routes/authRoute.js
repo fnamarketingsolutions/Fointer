@@ -1,6 +1,7 @@
 import express from "express";
 import {
   signup,
+  checkUsernameAvailability,
   login,
   adminLogin,
   adminGoogleLogin,
@@ -26,6 +27,7 @@ import {
 const router = express.Router();
 
 router.post("/signup", authRateLimit, signup);
+router.get("/username-available", authRateLimit, checkUsernameAvailability);
 router.post("/login", authRateLimit, login);
 router.post("/admin/login", authRateLimit, adminLogin);
 router.post("/admin/google", authRateLimit, adminGoogleLogin);

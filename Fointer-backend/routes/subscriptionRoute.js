@@ -21,14 +21,18 @@ import {
 } from "../controllers/subscription.controller.js";
 import {
   adminCancelUserSubscription,
+  adminCreateAdCampaign,
+  adminDeleteAdCampaign,
   adminGetAdsSettings,
   adminGetIntegrationStatus,
   adminGetUserSubscription,
   adminGrantEntitlement,
+  adminListAdCampaigns,
   adminListPlans,
   adminListSubscribers,
   adminListTransactions,
   adminRevokeEntitlement,
+  adminUpdateAdCampaign,
   adminUpdateAdsSettings,
   adminUpsertPlan,
 } from "../controllers/adminSubscription.controller.js";
@@ -95,6 +99,26 @@ router.post(
 );
 router.get("/admin/subscriptions/ads", ...adminGate, adminGetAdsSettings);
 router.put("/admin/subscriptions/ads", ...adminGate, adminUpdateAdsSettings);
+router.get(
+  "/admin/subscriptions/ads/campaigns",
+  ...adminGate,
+  adminListAdCampaigns
+);
+router.post(
+  "/admin/subscriptions/ads/campaigns",
+  ...adminGate,
+  adminCreateAdCampaign
+);
+router.put(
+  "/admin/subscriptions/ads/campaigns/:id",
+  ...adminGate,
+  adminUpdateAdCampaign
+);
+router.delete(
+  "/admin/subscriptions/ads/campaigns/:id",
+  ...adminGate,
+  adminDeleteAdCampaign
+);
 router.get(
   "/admin/subscriptions/integration",
   ...adminGate,

@@ -11,7 +11,11 @@ function stripInjectedHeight(el) {
   let changed = false;
   const height = el.style.getPropertyValue('height');
   const heightPri = el.style.getPropertyPriority('height');
-  if (heightPri === 'important' && (height === 'auto' || height === '')) {
+  // AdSense sometimes injects auto/0/empty with !important and collapses h-dvh.
+  if (
+    heightPri === 'important' &&
+    (height === 'auto' || height === '' || height === '0px' || height === '0')
+  ) {
     el.style.removeProperty('height');
     changed = true;
   }
@@ -19,7 +23,10 @@ function stripInjectedHeight(el) {
   const minPri = el.style.getPropertyPriority('min-height');
   if (
     minPri === 'important' &&
-    (minHeight === '0px' || minHeight === '0' || minHeight === '')
+    (minHeight === '0px' ||
+      minHeight === '0' ||
+      minHeight === '' ||
+      minHeight === 'auto')
   ) {
     el.style.removeProperty('min-height');
     changed = true;
@@ -51,12 +58,22 @@ export function guardAdsenseLayout(elements) {
       }
     }
     // AdSense sometimes re-applies in the same tick after we clear.
-    if (dirty) queuePromise.resolve().then(fixAll);
+    if (dirty) Promise.resolve().then(fixAll);
   });
 
   for (const el of targets) {
     observer.observe(el, { attributes: true, attributeFilter: ['style'] });
   }
 
-  return () => observer.disconnect();
+  const onVisible = () => {
+    if (document.visibilityState === 'visible') fixAll();
+  };
+  document.addEventListener('visibilitychange', onVisible);
+  window.addEventListener('focus', fixAll);
+
+  return () => {
+    observer.disconnect();
+    document.removeEventListener('visibilitychange', onVisible);
+    window.removeEventListener('focus', fixAll);
+  };
 }

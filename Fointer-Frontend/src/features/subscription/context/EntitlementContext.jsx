@@ -38,6 +38,7 @@ const EMPTY_ADS = {
     feed_banner: false,
   },
   slots: {},
+  creatives: {},
   nonRemovableCategories: [],
 };
 

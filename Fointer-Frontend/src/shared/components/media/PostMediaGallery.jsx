@@ -158,6 +158,7 @@ function MediaFrame({
         <img
           src={displayImageUrl(item.url, 960)}
           data-media-url={item.url}
+          data-fallback={item.url}
           alt=""
           width={960}
           height={540}
@@ -165,6 +166,14 @@ function MediaFrame({
           loading={priority ? "eager" : "lazy"}
           fetchPriority={priority ? "high" : "auto"}
           className={mediaClass}
+          onError={(event) => {
+            const node = event.currentTarget;
+            const fallback = node.dataset.fallback;
+            if (fallback && node.src !== fallback) {
+              node.src = fallback;
+              delete node.dataset.fallback;
+            }
+          }}
         />
       </button>
     </div>
@@ -176,6 +185,8 @@ export default function PostMediaGallery({
   counterOverlay = false,
   heightClass = "aspect-video",
   autoPlayOnView = false,
+  /** How many leading slides may use eager/high fetch. Feed passes 0–2. */
+  eagerCount = 1,
 }) {
   const scrollRef = useRef(null);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -206,6 +217,8 @@ export default function PostMediaGallery({
 
   if (!media.length) return null;
 
+  const allowEager = Math.max(0, Math.round(Number(eagerCount) || 0));
+
   if (media.length === 1) {
     return (
       <>
@@ -213,7 +226,7 @@ export default function PostMediaGallery({
           item={media[0]}
           heightClass={heightClass}
           autoPlayOnView={autoPlayOnView}
-          priority
+          priority={allowEager > 0}
           onImageClick={
             media[0].type === "video" ? undefined : () => setFullScreenIndex(0)
           }
@@ -264,7 +277,7 @@ export default function PostMediaGallery({
               heightClass={heightClass}
               autoPlayOnView={autoPlayOnView}
               active={idx === activeIndex}
-              priority={idx === 0}
+              priority={idx < allowEager}
               onImageClick={
                 m.type === "video"
                   ? undefined

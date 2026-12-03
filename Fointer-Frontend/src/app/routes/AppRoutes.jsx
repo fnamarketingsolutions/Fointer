@@ -1,4 +1,3 @@
-import { lazy } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import PublicSiteLayout from '../../shared/layouts/PublicSiteLayout';
 import HomePage from '../../features/public/pages/home/HomePage';
@@ -6,47 +5,48 @@ import { SITE_LINKS } from '../../shared/constants/siteLinks';
 import RouteSuspense, {
   routePageFallback,
 } from '../../shared/components/RouteSuspense';
+import { lazyWithRetry } from '../../shared/utils/lazyWithRetry';
 
-const SignUp = lazy(() => import('../../features/auth/components/SignUp'));
-const Login = lazy(() => import('../../features/auth/components/Login'));
-const Dashboard = lazy(() =>
+const SignUp = lazyWithRetry(() => import('../../features/auth/components/SignUp'));
+const Login = lazyWithRetry(() => import('../../features/auth/components/Login'));
+const Dashboard = lazyWithRetry(() =>
   import('../../features/communities/pages/dashboard/Dashboard')
 );
 
-const AboutHero = lazy(() =>
+const AboutHero = lazyWithRetry(() =>
   import('../../features/public/pages/about/AboutHero')
 );
-const ContactHero = lazy(() =>
+const ContactHero = lazyWithRetry(() =>
   import('../../features/public/pages/contact/ContactHero')
 );
-const HowToUse = lazy(() =>
+const HowToUse = lazyWithRetry(() =>
   import('../../features/public/pages/policies/HowToUse')
 );
-const NetworkUseCase = lazy(() =>
+const NetworkUseCase = lazyWithRetry(() =>
   import('../../features/public/pages/policies/NetworkUseCase')
 );
-const PrivacyPolicy = lazy(() =>
+const PrivacyPolicy = lazyWithRetry(() =>
   import('../../features/public/pages/policies/PrivacyPolicy')
 );
-const TermsAndConditions = lazy(() =>
+const TermsAndConditions = lazyWithRetry(() =>
   import('../../features/public/pages/policies/TermsAndConditions')
 );
-const UserAgreement = lazy(() =>
+const UserAgreement = lazyWithRetry(() =>
   import('../../features/public/pages/policies/UserAgreement')
 );
-const ContentPolicy = lazy(() =>
+const ContentPolicy = lazyWithRetry(() =>
   import('../../features/public/pages/policies/ContentPolicy')
 );
-const CookiePolicy = lazy(() =>
+const CookiePolicy = lazyWithRetry(() =>
   import('../../features/public/pages/policies/CookiePolicy')
 );
-const UserSupport = lazy(() =>
+const UserSupport = lazyWithRetry(() =>
   import('../../features/public/pages/support/UserSupport')
 );
-const CodeOfConduct = lazy(() =>
+const CodeOfConduct = lazyWithRetry(() =>
   import('../../features/public/pages/policies/CodeofConduct')
 );
-const UserDelete = lazy(() =>
+const UserDelete = lazyWithRetry(() =>
   import('../../features/public/pages/policies/UserDelete')
 );
 

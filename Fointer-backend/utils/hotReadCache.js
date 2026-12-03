@@ -17,7 +17,7 @@ import {
 import { applyPublicStoreVisibility } from "./storeListingAccess.js";
 import { loadSuspendedStoreIds } from "./storeListingRules.js";
 
-const REFRESH_MS = 8_000;
+const REFRESH_MS = 30_000;
 const POST_LIMIT = 40;
 const COMMUNITY_LIMIT = 24;
 const LISTING_LIMIT = 48;
@@ -212,6 +212,9 @@ const loadListings = async () => {
 
 const loadAllCommunities = async () => {
   const allCommunities = await Community.find({})
+    .select(
+      "name description type coverImage shortCode memberCount owner channel subchannels tags createdAt updatedAt"
+    )
     .populate({ path: "owner", select: "username name email avatar" })
     .lean();
   return { allCommunities };

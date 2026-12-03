@@ -894,6 +894,7 @@ export default function DashboardFeed() {
                       variant="card"
                       onOpen={() => openPost(post)}
                       showCommunity
+                      mediaPriority={index < 2}
                       onLike={() => handleLikePost(post)}
                       onReshare={() => handleResharePost(post)}
                       onSave={() => handleSavePost(post)}

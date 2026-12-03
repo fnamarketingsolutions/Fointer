@@ -107,8 +107,8 @@ export default function FollowUserList({ username, mode, forceHidden = false }) 
         const isSelf =
           myId &&
           (String(item.id) === String(myId) ||
-            normalizeUsername(item.username) ===
-              normalizeUsername(user?.username));
+            normalizeUsername(item.username).toLowerCase() ===
+              normalizeUsername(user?.username).toLowerCase());
         const showFollow = Boolean(user) && !isSelf;
 
         return (

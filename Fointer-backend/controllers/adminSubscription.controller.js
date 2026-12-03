@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import User from "../models/user.js";
+import AdCampaign from "../models/adCampaign.js";
 import SubscriptionPlan from "../models/subscriptionPlan.js";
 import SubscriptionEntitlement from "../models/subscriptionEntitlement.js";
 import SubscriptionTransaction from "../models/subscriptionTransaction.js";
@@ -19,6 +20,11 @@ import {
   getAdPlacementSettings,
   updateAdPlacementSettings,
 } from "../services/subscription/adsConfig.js";
+import {
+  buildCampaignPayload,
+  serializeCampaign,
+  validateCampaignPayload,
+} from "../services/subscription/adCampaignServe.js";
 import {
   DEFAULT_PLAN,
   ensureDefaultSubscriptionPlan,
@@ -297,7 +303,6 @@ export const adminGetAdsSettings = async (_req, res) => {
     return res.json({
       success: true,
       settings: {
-        provider: settings.provider,
         webProvider: settings.webProvider,
         androidProvider: settings.androidProvider,
         iosProvider: settings.iosProvider,
@@ -321,7 +326,6 @@ export const adminUpdateAdsSettings = async (req, res) => {
     return res.json({
       success: true,
       settings: {
-        provider: settings.provider,
         webProvider: settings.webProvider,
         androidProvider: settings.androidProvider,
         iosProvider: settings.iosProvider,
@@ -344,6 +348,94 @@ export const adminGetIntegrationStatus = async (_req, res) => {
     return res.json({ success: true, integration });
   } catch (error) {
     return sendServerError(res, error, "Failed to load integration status.");
+  }
+};
+
+export const adminListAdCampaigns = async (req, res) => {
+  try {
+    const status = String(req.query.status || "").trim().toLowerCase();
+    const filter = {};
+    if (status && status !== "all") filter.status = status;
+    const rows = await AdCampaign.find(filter)
+      .sort({ priority: -1, updatedAt: -1 })
+      .limit(200);
+    return res.json({
+      success: true,
+      campaigns: rows.map((row) => serializeCampaign(row)),
+    });
+  } catch (error) {
+    return sendServerError(res, error, "Failed to load ad campaigns.");
+  }
+};
+
+export const adminCreateAdCampaign = async (req, res) => {
+  try {
+    const payload = buildCampaignPayload(req.body || {}, { partial: false });
+    const error = validateCampaignPayload(payload, { partial: false });
+    if (error) {
+      return res.status(400).json({ success: false, message: error });
+    }
+    const created = await AdCampaign.create({
+      ...payload,
+      createdBy: req.user?._id || null,
+    });
+    return res.status(201).json({
+      success: true,
+      campaign: serializeCampaign(created),
+    });
+  } catch (error) {
+    return sendServerError(res, error, "Failed to create ad campaign.");
+  }
+};
+
+export const adminUpdateAdCampaign = async (req, res) => {
+  try {
+    const id = String(req.params.id || "").trim();
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: "Invalid campaign id." });
+    }
+    const campaign = await AdCampaign.findById(id);
+    if (!campaign) {
+      return res.status(404).json({ success: false, message: "Campaign not found." });
+    }
+
+    const payload = buildCampaignPayload(req.body || {}, { partial: true });
+    const error = validateCampaignPayload(
+      {
+        name: payload.name ?? campaign.name,
+        placements: payload.placements ?? campaign.placements,
+        creatives: payload.creatives ?? campaign.creatives,
+      },
+      { partial: false }
+    );
+    if (error) {
+      return res.status(400).json({ success: false, message: error });
+    }
+
+    Object.assign(campaign, payload);
+    await campaign.save();
+    return res.json({
+      success: true,
+      campaign: serializeCampaign(campaign),
+    });
+  } catch (error) {
+    return sendServerError(res, error, "Failed to update ad campaign.");
+  }
+};
+
+export const adminDeleteAdCampaign = async (req, res) => {
+  try {
+    const id = String(req.params.id || "").trim();
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: "Invalid campaign id." });
+    }
+    const deleted = await AdCampaign.findByIdAndDelete(id);
+    if (!deleted) {
+      return res.status(404).json({ success: false, message: "Campaign not found." });
+    }
+    return res.json({ success: true, message: "Campaign deleted." });
+  } catch (error) {
+    return sendServerError(res, error, "Failed to delete ad campaign.");
   }
 };
 

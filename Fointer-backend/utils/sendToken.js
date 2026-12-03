@@ -4,6 +4,10 @@ import {
   getAuthCookieOptions,
 } from "./cookieOptions.js";
 import { getAdminAccessPayload } from "./adminAccess.js";
+import {
+  canDismissProfilePrompt,
+  readProfileRemindLaterCount,
+} from "./profileReminder.js";
 
 const sendToken = (user, statusCode, res, options = {}) => {
   const token = generateToken(user._id, user.role);
@@ -42,6 +46,8 @@ const sendToken = (user, statusCode, res, options = {}) => {
       address: user.address || "",
       gender: user.gender || "",
       ageRange: user.ageRange || "",
+      profileRemindLaterCount: readProfileRemindLaterCount(user),
+      canRemindProfileLater: canDismissProfilePrompt(user),
       isSuperAdmin: adminAccess.isSuperAdmin,
       adminTabs: adminAccess.adminTabs,
     },

@@ -1,4 +1,5 @@
 import api from './http/client';
+import { prepareMediaForUpload } from '../utils/prepareMediaForUpload';
 
 const MAX_BYTES = 25 * 1024 * 1024;
 const VIDEO_NAME = /\.(mp4|webm|mov|m4v|mkv)$/i;
@@ -29,11 +30,16 @@ const uploadToS3 = async (file, signed) => {
     throw uploadError('Upload failed. Please try again.');
   }
 
+  const headers = {
+    'Content-Type': signed.contentType || file.type || 'application/octet-stream',
+  };
+  if (signed.cacheControl) {
+    headers['Cache-Control'] = signed.cacheControl;
+  }
+
   const response = await fetch(uploadUrl, {
     method: 'PUT',
-    headers: {
-      'Content-Type': signed.contentType || file.type || 'application/octet-stream',
-    },
+    headers,
     body: file,
   });
 
@@ -42,7 +48,7 @@ const uploadToS3 = async (file, signed) => {
   }
 };
 
-export const uploadMedia = async (file, folder = 'fointer/posts') => {
+const directUpload = async (file, folder) => {
   if (!file?.size) throw uploadError('No file uploaded.');
   if (file.size > MAX_BYTES) {
     throw uploadError('That file is too large. Use a file under 25 MB.');
@@ -71,4 +77,9 @@ export const uploadMedia = async (file, folder = 'fointer/posts') => {
     proof: signed.proof,
   });
   return done.data;
+};
+
+export const uploadMedia = async (file, folder = 'fointer/posts') => {
+  const prepared = await prepareMediaForUpload(file);
+  return directUpload(prepared, folder);
 };

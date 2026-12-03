@@ -169,8 +169,8 @@ export default function PublicProfile() {
   const storesError = storesResultMatches ? storesResult.error : "";
 
   useEffect(() => {
-    const clean = normalizeUsername(username);
-    const me = normalizeUsername(user?.username);
+    const clean = normalizeUsername(username).toLowerCase();
+    const me = normalizeUsername(user?.username).toLowerCase();
     if (user && clean && me === clean) {
       navigate("/profile", { replace: true });
     }
@@ -250,7 +250,9 @@ export default function PublicProfile() {
   const followerCount = profile.stats?.followers ?? 0;
   const followingCount = profile.stats?.following ?? 0;
   const handle = normalizeUsername(profile.username);
-  const profilePath = `/users/${handle || username}`;
+  const profilePath = `/users/${encodeURIComponent(
+    handle.replace(/[^a-zA-Z0-9._]/g, "").toLowerCase() || handle || username
+  )}`;
   const displayName = profile.name || profile.username;
 
   const tabCounts = {
@@ -436,13 +438,14 @@ export default function PublicProfile() {
           {!profile.posts?.length ? (
             <EmptyState>No posts yet.</EmptyState>
           ) : (
-            profile.posts.map((post) => (
+            profile.posts.map((post, index) => (
               <FeedPostRow
                 key={post.id}
                 post={{ ...post, author }}
                 variant="card"
                 showCommunity
                 showActions={false}
+                mediaPriority={index < 2}
                 onOpen={() => navigate(postPath(post))}
               />
             ))
@@ -455,7 +458,7 @@ export default function PublicProfile() {
           {!profile.reposts?.length ? (
             <EmptyState>No reposts yet.</EmptyState>
           ) : (
-            profile.reposts.map((post) => (
+            profile.reposts.map((post, index) => (
               <div key={`${post.id}-${post.resharedAt}`} className="space-y-1.5">
                 <p className="px-1 inline-flex items-center gap-1.5 text-[11px] text-fo-accent">
                   <Repeat2 size={12} aria-hidden />
@@ -470,6 +473,7 @@ export default function PublicProfile() {
                   variant="card"
                   showCommunity
                   showActions={false}
+                  mediaPriority={index < 2}
                   onOpen={() => navigate(postPath(post))}
                 />
               </div>

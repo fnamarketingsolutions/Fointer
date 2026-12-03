@@ -46,6 +46,14 @@ export default function ListingCard({ listing, onSave, freeListing = false }) {
                 height={360}
                 decoding="async"
                 loading="lazy"
+                onError={(e) => {
+                  const img = e.currentTarget;
+                  if (img.dataset.fallbackApplied === "1") return;
+                  if (cover.url && img.src !== cover.url) {
+                    img.dataset.fallbackApplied = "1";
+                    img.src = cover.url;
+                  }
+                }}
                 className="absolute inset-0 w-full h-full object-cover group-hover:scale-[1.02] transition-transform"
               />
             )

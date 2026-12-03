@@ -73,20 +73,37 @@ test("skips videos", () => {
   );
 });
 
-test("uses stored webp variant when no CDN resize is configured", () => {
+test("returns original S3 url when no CDN resize is configured", () => {
   assert.equal(
     buildDisplayImageUrl(S3, 800, {
       VITE_MEDIA_ORIGIN: "https://fointer-media.s3.eu-west-1.amazonaws.com",
       VITE_IMAGE_RESIZE_PROVIDER: "none",
     }),
+    S3
+  );
+  assert.equal(
+    buildDisplayImageUrl(S3, 400, {
+      VITE_MEDIA_ORIGIN: "https://fointer-media.s3.eu-west-1.amazonaws.com",
+    }),
+    S3
+  );
+});
+
+test("uses stored webp variant when variants provider is enabled", () => {
+  assert.equal(
+    buildDisplayImageUrl(S3, 800, {
+      VITE_MEDIA_ORIGIN: "https://fointer-media.s3.eu-west-1.amazonaws.com",
+      VITE_IMAGE_RESIZE_PROVIDER: "variants",
+    }),
     `https://fointer-media.s3.eu-west-1.amazonaws.com/fointer/posts/${ASSET}_w1080.webp`
   );
 });
 
-test("picks nearest variant width", () => {
+test("picks nearest variant width when variants provider is enabled", () => {
   assert.equal(
     buildDisplayImageUrl(S3, 400, {
       VITE_MEDIA_ORIGIN: "https://fointer-media.s3.eu-west-1.amazonaws.com",
+      VITE_IMAGE_RESIZE_PROVIDER: "variants",
     }),
     `https://fointer-media.s3.eu-west-1.amazonaws.com/fointer/posts/${ASSET}_w720.webp`
   );

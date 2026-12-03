@@ -208,9 +208,14 @@ export function buildDisplayImageUrl(url, width = 800, env = {}) {
     }
   }
 
-  // Otherwise use on-disk 360/720/1080 WebP variants from upload pipeline.
-  const variant = variantPathRewrite(parsed, px);
-  return variant || raw;
+  // Only rewrite to on-disk 360/720/1080 WebP variants when explicitly opted in,
+  // since direct S3 uploads only store the original object unless variants were generated.
+  if (provider === "variants") {
+    const variant = variantPathRewrite(parsed, px);
+    return variant || raw;
+  }
+
+  return raw;
 }
 
 export function displayImageUrl(url, width = 800) {

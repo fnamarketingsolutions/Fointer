@@ -669,6 +669,58 @@ export const initDirectMessageSocket = (io) => {
       }
     });
 
+    const relayVideoSwitchEvent = async (eventName, payload = {}, ack, extraFields) => {
+      const conversationIdParam = payload.conversationId || membership.roomId();
+      if (!conversationIdParam) {
+        ackCall(ack, { success: false, message: "conversationId is required." });
+        return;
+      }
+      try {
+        const conversation = await findConversationByParam(conversationIdParam);
+        if (!conversation) {
+          ackCall(ack, { success: false, message: "Conversation not found." });
+          return;
+        }
+        const conversationId = String(conversation._id);
+        const call = getDmCall(conversationId);
+        if (isRetiredDmCall(payload.callId) || !signalMatchesCall(call, payload.callId)) {
+          ackCall(ack, { success: false, message: "That call has ended." });
+          return;
+        }
+        const caller = call.peers?.get?.(socket.id);
+        if (!caller) {
+          ackCall(ack, { success: false, message: "You are not in this call." });
+          return;
+        }
+        const participantIds = [
+          ...[...call.peers.values()].map((peer) => peer.userId),
+          call.calleeId,
+          call.invitedBy,
+        ];
+        emitToRooms(io, dmBroadcastRooms(conversationId, participantIds), eventName, {
+          conversationId,
+          callId: call.callId,
+          socketId: socket.id,
+          userId: caller.userId,
+          from: callerPayload(caller),
+          ...extraFields(payload),
+        });
+        ackCall(ack);
+      } catch (error) {
+        ackCall(ack, { success: false, message: error.message });
+      }
+    };
+
+    socket.on("dm_call_video_request", (payload = {}, ack) =>
+      relayVideoSwitchEvent("dm_call_video_request", payload, ack, () => ({}))
+    );
+
+    socket.on("dm_call_video_response", (payload = {}, ack) =>
+      relayVideoSwitchEvent("dm_call_video_response", payload, ack, (p) => ({
+        accepted: Boolean(p.accepted),
+      }))
+    );
+
     socket.on("dm_call_sync", async (payload = {}, ack) => {
       try {
         const conversationIdParam =

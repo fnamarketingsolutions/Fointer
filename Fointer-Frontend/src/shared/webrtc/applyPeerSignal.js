@@ -52,7 +52,7 @@ export const applyPeerSignal = async (
   }
 
   peer.seenSignals = peer.seenSignals || new Set();
-  if (!rememberSignal(peer.seenSignals, messageId)) return false;
+  if (type !== "offer" && !rememberSignal(peer.seenSignals, messageId)) return false;
   if (isStaleIce({ type, generation, currentGeneration: peer.iceGeneration ?? 0 })) return false;
   if (type === "offer" && generation != null) peer.iceGeneration = Number(generation);
 
@@ -61,12 +61,22 @@ export const applyPeerSignal = async (
     const collision = makingOffer || peer.pc.signalingState !== "stable";
     peer.ignoreOffer = !peer.polite && collision;
     if (peer.ignoreOffer) {
-      onTrace?.({ event: "offer_received", result: "ignored" });
+      peer.queuedOffer = { type, sdp, messageId, generation };
+      onTrace?.({ event: "offer_received", result: "queued" });
       return false;
     }
+    if (!rememberSignal(peer.seenSignals, messageId)) return false;
 
     try {
-      if (collision) await peer.pc.setLocalDescription({ type: "rollback" });
+      if (collision) {
+        try {
+          await peer.pc.setLocalDescription({ type: "rollback" });
+        } catch {
+          peer.queuedOffer = { type, sdp, messageId, generation };
+          onTrace?.({ event: "offer_received", result: "queued" });
+          return false;
+        }
+      }
       prepareForRemoteOffer(peer.pc, description);
       await peer.pc.setRemoteDescription(description);
     } catch (error) {
@@ -95,6 +105,11 @@ export const applyPeerSignal = async (
     await peer.pc.setRemoteDescription(plainSessionDescription(sdp));
     await flushIce(peer);
     onTrace?.({ event: "answer_applied" });
+    const queuedOffer = peer.queuedOffer;
+    if (queuedOffer) {
+      peer.queuedOffer = null;
+      return applyPeerSignal(peer, queuedOffer, { makingOffer: false, onAnswer, beforeAnswer, onTrace });
+    }
     return true;
   }
 

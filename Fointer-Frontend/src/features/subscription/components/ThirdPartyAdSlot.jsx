@@ -44,6 +44,10 @@ const loadAdsenseScript = (clientId) => {
 const CustomCreative = ({ creative, format }) => {
   if (!creative?.mediaUrl) return null;
   const isVideo = creative.mediaType === 'video';
+  const clickUrl = String(creative.clickUrl || '').trim();
+  const safeClickUrl = /^https?:\/\//i.test(clickUrl) ? clickUrl : '';
+  const label = creative.altText || 'Advertisement';
+
   const media = isVideo ? (
     <video
       src={creative.mediaUrl}
@@ -53,12 +57,12 @@ const CustomCreative = ({ creative, format }) => {
       muted
       loop
       preload="metadata"
-      aria-label={creative.altText || 'Advertisement'}
+      aria-label={label}
     />
   ) : (
     <img
       src={creative.mediaUrl}
-      alt={creative.altText || 'Advertisement'}
+      alt={label}
       className="h-full w-full object-cover"
       loading="lazy"
     />
@@ -66,19 +70,30 @@ const CustomCreative = ({ creative, format }) => {
 
   const frame = (
     <div
-      className={`w-full overflow-hidden bg-fo-surface-2 ${
+      className={`relative w-full overflow-hidden bg-fo-surface-2 ${
         format === 'horizontal' ? 'aspect-[6/1] min-h-[72px]' : 'aspect-video'
       }`}
     >
       {media}
+      {/* Keep click-through off the video surface so native controls / unmute stay usable. */}
+      {isVideo && safeClickUrl ? (
+        <a
+          href={safeClickUrl}
+          target="_blank"
+          rel="noopener noreferrer sponsored"
+          className="absolute left-2 bottom-2 z-10 inline-flex items-center gap-1.5 rounded-full bg-black/70 px-3 py-1.5 text-xs font-semibold text-white border border-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fo-accent/40"
+        >
+          Learn more
+        </a>
+      ) : null}
     </div>
   );
 
-  if (!creative.clickUrl) return frame;
+  if (!safeClickUrl || isVideo) return frame;
 
   return (
     <a
-      href={creative.clickUrl}
+      href={safeClickUrl}
       target="_blank"
       rel="noopener noreferrer sponsored"
       className="block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fo-accent/40"

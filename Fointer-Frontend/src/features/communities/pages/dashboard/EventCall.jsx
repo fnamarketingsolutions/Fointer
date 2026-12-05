@@ -714,7 +714,12 @@ export default function EventCall({
       makingOffer: makingOfferRef.current,
       isActive: () => inCallRef.current,
       sendOffer: (socketId, description) => {
-        sendSignal(socketId, { type: "offer", sdp: plainSessionDescription(description) });
+        const peer = peersRef.current.get(socketId);
+        sendSignal(socketId, {
+          type: "offer",
+          sdp: plainSessionDescription(description),
+          generation: peer?.iceGeneration || 0,
+        });
       },
       onError: () => setError("Video update failed. Audio is still connected."),
     });
@@ -805,7 +810,9 @@ export default function EventCall({
         if (!stillLive && inCallRef.current) void turnCameraOff();
       };
       publishLiveCamera(true);
-      if (result.renegotiate) await renegotiateLivePeers();
+      if (result.renegotiate || result.action === "added" || result.action === "replaced") {
+        await renegotiateLivePeers();
+      }
       logCameraToggle({
         callId: eventIdRef.current,
         action: result.action || "enabled",

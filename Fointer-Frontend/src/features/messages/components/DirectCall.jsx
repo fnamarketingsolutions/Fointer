@@ -94,6 +94,8 @@ const DirectCall = forwardRef(function DirectCall(
   const [previewPosition, setPreviewPosition] = useState(null);
   const [videoExpanded, setVideoExpanded] = useState(false);
   const [windowPosition, setWindowPosition] = useState(null);
+  const [videoSwitchPrompt, setVideoSwitchPrompt] = useState(null);
+  const [videoSwitchNotice, setVideoSwitchNotice] = useState("");
 
   const localStreamRef = useRef(null);
   const peersRef = useRef(new Map());
@@ -293,6 +295,8 @@ const DirectCall = forwardRef(function DirectCall(
       setPreviewPosition(null);
       setVideoExpanded(false);
       setWindowPosition(null);
+      setVideoSwitchPrompt(null);
+      setVideoSwitchNotice("");
       makingOfferRef.current.clear();
       releaseIceCall(iceTokenRef.current, iceCallKeyRef.current);
       iceTokenRef.current = 0;
@@ -467,6 +471,7 @@ const DirectCall = forwardRef(function DirectCall(
 
       pc.onnegotiationneeded = () => {
         peer.negotiationNeeded = true;
+        if (cameraBusyRef.current) return;
         if (peer.polite || peer.offerLock || !canCreateOffer(pc)) return;
         enqueueSerial(signalChainRef.current, () => handlersRef.current.createOffer?.(remote));
       };
@@ -1077,6 +1082,32 @@ const DirectCall = forwardRef(function DirectCall(
       handlersRef.current.syncTiles();
     };
 
+    const onVideoRequest = (payload) => {
+      if (!matches(payload)) return;
+      if (shouldIgnoreSignal({ activeCallId: callIdRef.current, signalCallId: payload.callId })) return;
+      if (payload.socketId && payload.socketId === socket.id) return;
+      if (phaseRef.current !== "active") return;
+      const localHasLiveVideo = localStreamRef.current
+        ?.getVideoTracks()
+        .some((track) => track.readyState === "live" && track.enabled !== false);
+      if (localHasLiveVideo) return;
+      setVideoSwitchPrompt({
+        socketId: payload.socketId || "",
+        fromName: personDisplayName(payload.from, personDisplayName(otherUser, "Caller")),
+      });
+    };
+
+    const onVideoResponse = (payload) => {
+      if (!matches(payload)) return;
+      if (shouldIgnoreSignal({ activeCallId: callIdRef.current, signalCallId: payload.callId })) return;
+      if (payload.socketId && payload.socketId === socket.id) return;
+      if (payload.accepted === false) {
+        const who = personDisplayName(payload.from, personDisplayName(otherUser, "They"));
+        setVideoSwitchNotice(`${who} kept their camera off`);
+        setTimeout(() => setVideoSwitchNotice(""), 4000);
+      }
+    };
+
     const onSignal = (payload) => {
       if (!matches(payload)) {
         if (phaseRef.current !== "idle" && payload?.type) {
@@ -1151,6 +1182,8 @@ const DirectCall = forwardRef(function DirectCall(
     socket.on("dm_call_ended", onEnded);
     socket.on("dm_call_peer_left", onPeerLeft);
     socket.on("dm_call_presence", onPresence);
+    socket.on("dm_call_video_request", onVideoRequest);
+    socket.on("dm_call_video_response", onVideoResponse);
     socket.on("dm_call_signal", onSignal);
 
     return () => {
@@ -1161,6 +1194,8 @@ const DirectCall = forwardRef(function DirectCall(
       socket.off("dm_call_peer_left", onPeerLeft);
       socket.off("dm_call_peer_replaced", onReplaced);
       socket.off("dm_call_presence", onPresence);
+      socket.off("dm_call_video_request", onVideoRequest);
+      socket.off("dm_call_video_response", onVideoResponse);
       socket.off("dm_call_signal", onSignal);
       socket.off("connect", syncCall);
       socket.off("connect", rejoinCall);
@@ -1310,7 +1345,12 @@ const DirectCall = forwardRef(function DirectCall(
       makingOffer: makingOfferRef.current,
       isActive: () => phaseRef.current !== "idle",
       sendOffer: (socketId, description) => {
-        sendSignal(socketId, { type: "offer", sdp: plainSessionDescription(description) });
+        const peer = peersRef.current.get(socketId);
+        sendSignal(socketId, {
+          type: "offer",
+          sdp: plainSessionDescription(description),
+          generation: peer?.iceGeneration || 0,
+        });
       },
       onError: () => setError("Video update failed. Audio is still connected."),
     });
@@ -1365,7 +1405,17 @@ const DirectCall = forwardRef(function DirectCall(
         if (phaseRef.current !== "idle") void turnCameraOff();
       };
       publishCamera(true);
-      if (result.renegotiate) await renegotiatePeers();
+      setVideoSwitchPrompt(null);
+      if (result.renegotiate || result.action === "added" || result.action === "replaced") {
+        await renegotiatePeers();
+      }
+      const anyRemoteVideo = [...peersRef.current.values()].some((p) => p.camera === true);
+      if (!anyRemoteVideo) {
+        getLiveSocket().emit("dm_call_video_request", {
+          conversationId: canonicalConversationIdRef.current || conversationIdRef.current,
+          callId: callIdRef.current,
+        });
+      }
       logCameraToggle({
         callId: callIdRef.current,
         action: result.action || "enabled",
@@ -1426,6 +1476,18 @@ const DirectCall = forwardRef(function DirectCall(
       .some((track) => track.readyState === "live" && track.enabled !== false);
     if (cameraOn) void turnCameraOff();
     else void turnCameraOn();
+  };
+
+  const respondToVideoSwitch = (accept) => {
+    setVideoSwitchPrompt(null);
+    getLiveSocket().emit("dm_call_video_response", {
+      conversationId: canonicalConversationIdRef.current || conversationIdRef.current,
+      callId: callIdRef.current,
+      accepted: Boolean(accept),
+    });
+    if (accept) {
+      void turnCameraOn();
+    }
   };
 
   const startPreviewDrag = (event) => {
@@ -1613,6 +1675,36 @@ const DirectCall = forwardRef(function DirectCall(
               mirror={previewTile.isLocal}
             />
           </button>
+
+          {videoSwitchPrompt ? (
+            <div className="absolute inset-x-3 bottom-20 z-30 mx-auto flex max-w-sm flex-col gap-2 rounded-xl border border-white/15 bg-black/85 p-3 text-white shadow-xl backdrop-blur">
+              <p className="text-xs font-medium">
+                {videoSwitchPrompt.fromName} switched to video. Turn on your camera?
+              </p>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => respondToVideoSwitch(true)}
+                  className="flex-1 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-400"
+                >
+                  Turn on camera
+                </button>
+                <button
+                  type="button"
+                  onClick={() => respondToVideoSwitch(false)}
+                  className="rounded-lg border border-white/20 px-3 py-1.5 text-xs text-white/80 hover:bg-white/10"
+                >
+                  Keep off
+                </button>
+              </div>
+            </div>
+          ) : null}
+
+          {videoSwitchNotice ? (
+            <div className="absolute left-1/2 top-14 z-30 -translate-x-1/2 rounded-full bg-black/75 px-3 py-1 text-xs text-white/90 backdrop-blur">
+              {videoSwitchNotice}
+            </div>
+          ) : null}
         </div>
 
         <div className={videoExpanded
@@ -1754,6 +1846,34 @@ const DirectCall = forwardRef(function DirectCall(
               />
             ))}
           </div>
+        ) : null}
+
+        {videoSwitchPrompt ? (
+          <div className="flex flex-col gap-2 rounded-xl border border-fo-accent/40 bg-fo-accent/10 p-3 text-fo-text">
+            <p className="text-xs font-medium">
+              {videoSwitchPrompt.fromName} switched to video. Turn on your camera?
+            </p>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => respondToVideoSwitch(true)}
+                className="flex-1 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-400"
+              >
+                Turn on camera
+              </button>
+              <button
+                type="button"
+                onClick={() => respondToVideoSwitch(false)}
+                className="rounded-lg border border-fo-border px-3 py-1.5 text-xs text-fo-muted hover:text-fo-text"
+              >
+                Keep off
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {videoSwitchNotice ? (
+          <p className="text-xs text-fo-muted">{videoSwitchNotice}</p>
         ) : null}
 
         {error ? <p className="text-xs text-red-400">{error}</p> : null}

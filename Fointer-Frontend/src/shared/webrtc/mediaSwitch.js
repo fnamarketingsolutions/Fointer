@@ -119,16 +119,33 @@ export const planVideoDowngrade = (pc) => {
   return { action: "release", transceiver, track };
 };
 
-const sendsVideo = (direction) => direction === "sendrecv" || direction === "sendonly";
+const sendsAndReceivesVideo = (direction) => direction === "sendrecv";
 
 export const attachVideoTrack = (pc, track, stream) => {
   const plan = planVideoUpgrade(pc, track?.id);
   if (!track || plan.action === "none") return { ...plan, renegotiate: false, iceRestart: false };
   if (plan.action === "replace") {
-    const wasSending = sendsVideo(plan.transceiver.direction);
-    if (!wasSending) plan.transceiver.direction = "sendrecv";
+    const alreadySendrecv = sendsAndReceivesVideo(plan.transceiver.direction);
+    if (!alreadySendrecv) {
+      try {
+        plan.transceiver.direction = "sendrecv";
+      } catch {
+        /* ignore */
+      }
+    }
     const pending = plan.transceiver.sender?.replaceTrack?.(track);
-    return { ...plan, renegotiate: !wasSending, iceRestart: false, pending };
+    return { ...plan, renegotiate: !alreadySendrecv, iceRestart: false, pending };
+  }
+  if (typeof pc?.addTransceiver === "function") {
+    try {
+      pc.addTransceiver(track, {
+        direction: "sendrecv",
+        streams: stream ? [stream] : [],
+      });
+      return { action: "add", renegotiate: true, iceRestart: false };
+    } catch {
+      /* fall through to addTrack */
+    }
   }
   if (pc?.addTrack) pc.addTrack(track, stream);
   else pc?.addTransceiver?.(track, { direction: "sendrecv" });
@@ -360,7 +377,10 @@ export const renegotiatePeer = async (peer, { makingOffer = false, sendOffer } =
   }
   if (!claimOfferLock(peer, pc)) return { ok: false, reason: "busy" };
   try {
-    const offer = await pc.createOffer();
+    const offer = await pc.createOffer({
+      offerToReceiveAudio: true,
+      offerToReceiveVideo: true,
+    });
     if (!canCreateOffer(pc)) return { ok: false, reason: "glare" };
     await pc.setLocalDescription(offer);
     sendOffer(pc.localDescription);
@@ -417,19 +437,28 @@ export const queuePeerRenegotiation = ({
 }) => {
   for (const socketId of [...peers.keys()]) {
     enqueueSerial(chain, async () => {
-      const peer = peers.get(socketId);
-      if (!peer || (typeof isActive === "function" && !isActive())) return;
-      if (makingOffer?.has?.(socketId)) return;
-      makingOffer?.add?.(socketId);
-      try {
-        await renegotiatePeer(peer, {
-          makingOffer: false,
-          sendOffer: (description) => sendOffer(socketId, description),
-        });
-      } catch (error) {
-        onError?.(error);
-      } finally {
-        makingOffer?.delete?.(socketId);
+      const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+      for (let attempt = 0; attempt < 12; attempt += 1) {
+        const peer = peers.get(socketId);
+        if (!peer || (typeof isActive === "function" && !isActive())) return;
+        if (makingOffer?.has?.(socketId) || !canCreateOffer(peer.pc)) {
+          await wait(250);
+          continue;
+        }
+        makingOffer?.add?.(socketId);
+        try {
+          const result = await renegotiatePeer(peer, {
+            makingOffer: false,
+            sendOffer: (description) => sendOffer(socketId, description),
+          });
+          if (result?.ok !== false) return;
+        } catch (error) {
+          onError?.(error);
+          return;
+        } finally {
+          makingOffer?.delete?.(socketId);
+        }
+        await wait(250);
       }
     });
   }

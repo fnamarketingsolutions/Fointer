@@ -179,6 +179,19 @@ export const fetchAdminAnalytics = async () => {
   return response.data;
 };
 
+export const fetchAdminTraffic = async (params = {}) => {
+  const response = await api.get('/admin/traffic', { params });
+  return response.data;
+};
+
+export const fetchAdminTrafficUser = async (userId, params = {}) => {
+  const response = await api.get(
+    `/admin/traffic/users/${encodeURIComponent(userId)}`,
+    { params }
+  );
+  return response.data;
+};
+
 export const fetchAdminMarketplaceListings = async (params = {}) => {
   const response = await api.get('/admin/marketplace/listings', { params });
   return response.data;

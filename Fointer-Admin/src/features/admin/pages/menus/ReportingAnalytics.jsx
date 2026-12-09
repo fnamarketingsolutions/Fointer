@@ -7,6 +7,7 @@ import {
   LuFileText as FileText,
   LuLoaderCircle as Loader2,
   LuMessageCircle as MessageCircle,
+  LuMonitor as Monitor,
   LuRefreshCw as RefreshCw,
   LuSearch as Search,
   LuShield as Shield,
@@ -20,6 +21,8 @@ import {
   fetchAdminAnalytics,
   fetchAdminConversationMessages,
   fetchAdminReports,
+  fetchAdminTraffic,
+  fetchAdminTrafficUser,
   updateAdminReport,
 } from "../../../../api/dashboard";
 import { useToast } from "../../../../shared/components/feedback/ToastContext";
@@ -45,7 +48,31 @@ const STATUS_META = {
 const VIEWS = [
   { id: "reports", label: "Reports" },
   { id: "analytics", label: "Analytics" },
+  { id: "traffic", label: "Traffic" },
 ];
+
+const TRAFFIC_RANGES = [
+  { id: "7d", label: "7 days", days: 7 },
+  { id: "30d", label: "30 days", days: 30 },
+  { id: "90d", label: "90 days", days: 90 },
+];
+
+const TRAFFIC_PLATFORMS = [
+  { id: "all", label: "All platforms" },
+  { id: "web", label: "Web" },
+  { id: "android", label: "Android" },
+  { id: "ios", label: "iOS" },
+];
+
+const utcDayKey = (date = new Date()) => date.toISOString().slice(0, 10);
+
+const rangeFromPreset = (presetId) => {
+  const preset = TRAFFIC_RANGES.find((item) => item.id === presetId) || TRAFFIC_RANGES[1];
+  const to = utcDayKey();
+  const fromDate = new Date(`${to}T00:00:00.000Z`);
+  fromDate.setUTCDate(fromDate.getUTCDate() - (preset.days - 1));
+  return { from: utcDayKey(fromDate), to };
+};
 
 export default function ReportingAnalytics() {
   const { showToast } = useToast();
@@ -64,6 +91,14 @@ export default function ReportingAnalytics() {
   const [analytics, setAnalytics] = useState(null);
   const [loading, setLoading] = useState(true);
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
+  const [traffic, setTraffic] = useState(null);
+  const [trafficLoading, setTrafficLoading] = useState(false);
+  const [trafficRange, setTrafficRange] = useState("30d");
+  const [trafficPlatform, setTrafficPlatform] = useState("all");
+  const [trafficPathPrefix, setTrafficPathPrefix] = useState("");
+  const [trafficUserId, setTrafficUserId] = useState(null);
+  const [trafficUser, setTrafficUser] = useState(null);
+  const [trafficUserLoading, setTrafficUserLoading] = useState(false);
   const [busyId, setBusyId] = useState(null);
   const [selected, setSelected] = useState(null);
   const [adminNote, setAdminNote] = useState("");
@@ -108,10 +143,65 @@ export default function ReportingAnalytics() {
     }
   }, [showToast]);
 
+  const trafficQueryParams = useCallback(() => {
+    const { from, to } = rangeFromPreset(trafficRange);
+    return {
+      from,
+      to,
+      ...(trafficPlatform !== "all" ? { platform: trafficPlatform } : {}),
+      ...(trafficPathPrefix.trim()
+        ? { pathPrefix: trafficPathPrefix.trim() }
+        : {}),
+    };
+  }, [trafficRange, trafficPlatform, trafficPathPrefix]);
+
+  const loadTraffic = useCallback(async () => {
+    setTrafficLoading(true);
+    try {
+      const data = await fetchAdminTraffic(trafficQueryParams());
+      setTraffic(data?.traffic || null);
+    } catch (err) {
+      showToast(getErrorMessage(err, "Failed to load traffic."));
+      setTraffic(null);
+    } finally {
+      setTrafficLoading(false);
+    }
+  }, [showToast, trafficQueryParams]);
+
+  const loadTrafficUser = useCallback(
+    async (userId) => {
+      if (!userId) {
+        setTrafficUser(null);
+        return;
+      }
+      setTrafficUserLoading(true);
+      try {
+        const data = await fetchAdminTrafficUser(userId, trafficQueryParams());
+        setTrafficUser(data || null);
+      } catch (err) {
+        showToast(getErrorMessage(err, "Failed to load user activity."));
+        setTrafficUser(null);
+      } finally {
+        setTrafficUserLoading(false);
+      }
+    },
+    [showToast, trafficQueryParams]
+  );
+
   useEffect(() => {
     if (view === "reports") loadReports();
-    else loadAnalytics();
-  }, [view, loadReports, loadAnalytics]);
+    else if (view === "analytics") loadAnalytics();
+    else if (view === "traffic") loadTraffic();
+  }, [view, loadReports, loadAnalytics, loadTraffic]);
+
+  useEffect(() => {
+    if (view !== "traffic") {
+      setTrafficUserId(null);
+      setTrafficUser(null);
+      return;
+    }
+    if (trafficUserId) loadTrafficUser(trafficUserId);
+  }, [view, trafficUserId, loadTrafficUser]);
 
   useEffect(() => {
     if (!selected || selected.targetType !== "conversation") {
@@ -250,19 +340,25 @@ export default function ReportingAnalytics() {
             Reports & Analytics
           </h1>
           <p className="text-sm text-fo-subtle">
-            Review reports and monitor platform health.
+            Review reports, platform health, and traffic.
           </p>
         </div>
         <button
           type="button"
-          onClick={() => (view === "reports" ? loadReports() : loadAnalytics())}
-          disabled={loading || analyticsLoading}
+          onClick={() => {
+            if (view === "reports") loadReports();
+            else if (view === "analytics") loadAnalytics();
+            else loadTraffic();
+          }}
+          disabled={loading || analyticsLoading || trafficLoading}
           className="p-2 rounded-lg border border-fo-border text-fo-muted hover:text-fo-accent hover:border-fo-accent/40 transition-colors disabled:opacity-50 shrink-0"
           title="Refresh"
         >
           <RefreshCw
             size={16}
-            className={loading || analyticsLoading ? "animate-spin" : ""}
+            className={
+              loading || analyticsLoading || trafficLoading ? "animate-spin" : ""
+            }
           />
         </button>
       </header>
@@ -292,7 +388,391 @@ export default function ReportingAnalytics() {
         })}
       </div>
 
-      {view === "analytics" ? (
+      {view === "traffic" ? (
+        <div className="space-y-4">
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            <div className="flex gap-1 p-1 rounded-xl bg-fo-bg border border-fo-border">
+              {TRAFFIC_RANGES.map((item) => {
+                const active = trafficRange === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setTrafficRange(item.id)}
+                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors ${
+                      active
+                        ? "bg-[#1A1510] text-fo-accent border border-fo-accent/35"
+                        : "text-fo-subtle hover:text-fo-text border border-transparent"
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
+            <select
+              value={trafficPlatform}
+              onChange={(e) => setTrafficPlatform(e.target.value)}
+              className="min-h-9 rounded-lg border border-fo-border bg-fo-surface px-2.5 text-xs text-fo-text"
+            >
+              {TRAFFIC_PLATFORMS.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                loadTraffic();
+              }}
+              className="flex flex-1 gap-2 min-w-[180px]"
+            >
+              <input
+                type="text"
+                value={trafficPathPrefix}
+                onChange={(e) => setTrafficPathPrefix(e.target.value)}
+                placeholder="Path prefix e.g. /communities"
+                className="flex-1 min-h-9 rounded-lg border border-fo-border bg-fo-surface px-2.5 text-xs text-fo-text placeholder:text-fo-subtle"
+              />
+              <button
+                type="submit"
+                className="min-h-9 px-3 rounded-lg border border-fo-border text-xs font-semibold text-fo-muted hover:text-fo-accent hover:border-fo-accent/40"
+              >
+                Apply
+              </button>
+            </form>
+          </div>
+
+          {trafficLoading ? (
+            <PageLoader minHeight="py-14" size="md" />
+          ) : !traffic ? (
+            <div className="border border-dashed border-fo-border rounded-xl py-14 text-center text-sm text-fo-subtle">
+              No traffic data yet. Browse the main site to start collecting
+              pageviews.
+            </div>
+          ) : (
+            <div className="space-y-5">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                {[
+                  {
+                    label: "Pageviews",
+                    value: traffic.totals?.pageviews,
+                    icon: BarChart3,
+                  },
+                  {
+                    label: "Sessions",
+                    value: traffic.totals?.sessions,
+                    icon: Monitor,
+                  },
+                  {
+                    label: "DAU",
+                    value: traffic.totals?.dau,
+                    icon: Users,
+                  },
+                  {
+                    label: "WAU",
+                    value: traffic.totals?.wau,
+                    icon: Users,
+                  },
+                  {
+                    label: "Signups",
+                    value: traffic.totals?.signups,
+                    icon: CheckCircle2,
+                  },
+                  {
+                    label: "Bounce %",
+                    value: traffic.totals?.bounceRate,
+                    icon: Flag,
+                  },
+                ].map((card) => {
+                  const Icon = card.icon;
+                  return (
+                    <div
+                      key={card.label}
+                      className="bg-fo-surface border border-fo-border rounded-xl p-3.5"
+                    >
+                      <Icon size={14} className="text-fo-accent" />
+                      <p className="text-xl font-semibold text-fo-text mt-2 tabular-nums">
+                        {card.value ?? 0}
+                      </p>
+                      <p className="text-[11px] text-fo-subtle mt-0.5">
+                        {card.label}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {traffic.peakDay ? (
+                <div className="rounded-xl border border-fo-border bg-fo-surface px-3.5 py-3 text-xs text-fo-muted">
+                  Peak day:{" "}
+                  <span className="text-fo-text font-semibold tabular-nums">
+                    {traffic.peakDay.date}
+                  </span>{" "}
+                  with{" "}
+                  <span className="text-fo-accent font-semibold tabular-nums">
+                    {traffic.peakDay.pageviews}
+                  </span>{" "}
+                  pageviews (
+                  <span className="tabular-nums">
+                    {traffic.peakDay.sessions}
+                  </span>{" "}
+                  sessions).
+                </div>
+              ) : null}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <section className="bg-fo-surface border border-fo-border rounded-xl p-4 space-y-3">
+                  <h3 className="text-sm font-semibold text-fo-text">
+                    By day
+                  </h3>
+                  {(traffic.byDay || []).every(
+                    (row) => !row.pageviews && !row.sessions
+                  ) ? (
+                    <p className="text-xs text-fo-subtle">
+                      No pageviews in this range yet.
+                    </p>
+                  ) : (
+                    <ul className="space-y-2 max-h-72 overflow-y-auto fointer-scrollbar pr-1">
+                      {[...(traffic.byDay || [])].reverse().map((row) => {
+                        const max = Math.max(
+                          ...(traffic.byDay || []).map((d) => d.pageviews || 0),
+                          1
+                        );
+                        const width = Math.max(
+                          4,
+                          Math.round(((row.pageviews || 0) / max) * 100)
+                        );
+                        return (
+                          <li key={row.date} className="space-y-1">
+                            <div className="flex items-center justify-between text-[11px] gap-2">
+                              <span className="text-fo-subtle tabular-nums">
+                                {row.date}
+                              </span>
+                              <span className="text-fo-accent tabular-nums shrink-0">
+                                {row.pageviews} pv · {row.sessions} sess ·{" "}
+                                {row.dau} dau
+                              </span>
+                            </div>
+                            <div className="h-1.5 rounded-full bg-fo-bg overflow-hidden">
+                              <div
+                                className="h-full rounded-full bg-fo-accent/70"
+                                style={{ width: `${width}%` }}
+                              />
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </section>
+
+                <section className="bg-fo-surface border border-fo-border rounded-xl p-4 space-y-3">
+                  <h3 className="text-sm font-semibold text-fo-text">
+                    By platform
+                  </h3>
+                  <ul className="space-y-2">
+                    {(traffic.byPlatform || []).map((row) => (
+                      <li
+                        key={row.platform}
+                        className="flex items-center justify-between text-xs gap-3"
+                      >
+                        <span className="text-fo-muted capitalize">
+                          {row.platform}
+                        </span>
+                        <span className="text-fo-accent tabular-nums shrink-0">
+                          {row.pageviews} pv · {row.sessions} sess
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="text-[11px] text-fo-subtle pt-1">
+                    iOS / Android stay at 0 until native apps send events.
+                  </p>
+                </section>
+              </div>
+
+              <section className="bg-fo-surface border border-fo-border rounded-xl p-4 space-y-3">
+                <h3 className="text-sm font-semibold text-fo-text">
+                  Top pages
+                </h3>
+                {(traffic.topPages || []).length === 0 ? (
+                  <p className="text-xs text-fo-subtle">No pages yet.</p>
+                ) : (
+                  <ul className="space-y-2">
+                    {traffic.topPages.map((row) => (
+                      <li
+                        key={row.path}
+                        className="flex items-center justify-between text-xs gap-3"
+                      >
+                        <span className="text-fo-muted truncate font-mono">
+                          {row.path}
+                        </span>
+                        <span className="text-fo-accent tabular-nums shrink-0">
+                          {row.pageviews}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+
+              <section className="bg-fo-surface border border-fo-border rounded-xl p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold text-fo-text">
+                    Top users
+                  </h3>
+                  <p className="text-[11px] text-fo-subtle">
+                    Logged-in activity only
+                  </p>
+                </div>
+                {(traffic.topUsers || []).length === 0 ? (
+                  <p className="text-xs text-fo-subtle">
+                    No logged-in page activity in this range yet.
+                  </p>
+                ) : (
+                  <ul className="space-y-1.5">
+                    {traffic.topUsers.map((row) => {
+                      const active = trafficUserId === row.id;
+                      return (
+                        <li key={row.id}>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setTrafficUserId(active ? null : row.id)
+                            }
+                            className={`w-full flex items-center justify-between gap-3 rounded-lg border px-2.5 py-2 text-left transition-colors ${
+                              active
+                                ? "border-fo-accent/40 bg-fo-accent/5"
+                                : "border-fo-border hover:border-fo-accent/30"
+                            }`}
+                          >
+                            <span className="min-w-0">
+                              <span className="block text-xs font-semibold text-fo-text truncate">
+                                {row.name}
+                              </span>
+                              <span className="block text-[11px] text-fo-subtle truncate">
+                                @{row.username}
+                              </span>
+                            </span>
+                            <span className="text-[11px] text-fo-accent tabular-nums shrink-0 text-right">
+                              {row.pageviews} pages
+                              <span className="block text-fo-subtle">
+                                {row.uniquePages} unique · {row.activeLabel}
+                              </span>
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </section>
+
+              {trafficUserId ? (
+                <section className="bg-fo-surface border border-fo-border rounded-xl p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <h3 className="text-sm font-semibold text-fo-text">
+                        User activity
+                      </h3>
+                      {trafficUser?.user ? (
+                        <p className="text-xs text-fo-subtle mt-0.5">
+                          <AdminUserLink
+                            userId={trafficUser.user.id}
+                            className="text-fo-accent hover:underline"
+                          >
+                            {trafficUser.user.name} (@{trafficUser.user.username})
+                          </AdminUserLink>
+                          {" · "}
+                          {trafficUser.summary?.pageviews || 0} pageviews ·{" "}
+                          {trafficUser.summary?.activeLabel || "0s"}
+                        </p>
+                      ) : null}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTrafficUserId(null);
+                        setTrafficUser(null);
+                      }}
+                      className="p-1.5 rounded-lg border border-fo-border text-fo-muted hover:text-fo-text"
+                      title="Close"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+
+                  {trafficUserLoading ? (
+                    <div className="py-8 flex justify-center">
+                      <ThemeSpinner size="sm" />
+                    </div>
+                  ) : !trafficUser ? (
+                    <p className="text-xs text-fo-subtle">
+                      Could not load this user’s activity.
+                    </p>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="space-y-2">
+                        <h4 className="text-[12px] font-semibold text-fo-text">
+                          Pages opened
+                        </h4>
+                        {(trafficUser.pages || []).length === 0 ? (
+                          <p className="text-xs text-fo-subtle">No pages.</p>
+                        ) : (
+                          <ul className="space-y-1.5 max-h-64 overflow-y-auto fointer-scrollbar pr-1">
+                            {trafficUser.pages.map((row) => (
+                              <li
+                                key={row.path}
+                                className="flex items-start justify-between gap-2 text-[11px]"
+                              >
+                                <span className="text-fo-muted font-mono break-all">
+                                  {row.path}
+                                </span>
+                                <span className="text-fo-accent tabular-nums shrink-0 text-right">
+                                  {row.pageviews}×
+                                  <span className="block text-fo-subtle">
+                                    {row.activeLabel}
+                                  </span>
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                      <div className="space-y-2">
+                        <h4 className="text-[12px] font-semibold text-fo-text">
+                          Recent visits
+                        </h4>
+                        {(trafficUser.recentViews || []).length === 0 ? (
+                          <p className="text-xs text-fo-subtle">No visits.</p>
+                        ) : (
+                          <ul className="space-y-1.5 max-h-64 overflow-y-auto fointer-scrollbar pr-1">
+                            {trafficUser.recentViews.map((row, index) => (
+                              <li
+                                key={`${row.path}-${row.at}-${index}`}
+                                className="flex items-start justify-between gap-2 text-[11px]"
+                              >
+                                <span className="text-fo-muted font-mono break-all">
+                                  {row.path}
+                                </span>
+                                <span className="text-fo-subtle tabular-nums shrink-0">
+                                  {row.at ? timeAgo(row.at) : "—"}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </section>
+              ) : null}
+            </div>
+          )}
+        </div>
+      ) : view === "analytics" ? (
         analyticsLoading ? (
           <PageLoader minHeight="py-14" size="md" />
         ) : !analytics ? (

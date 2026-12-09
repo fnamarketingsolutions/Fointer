@@ -16,6 +16,7 @@ const ADMIN_TAB_IDS = [
   "warnings",
   "support",
   "usersupport",
+  "feedback",
   "banners",
   "broadcasts",
   "settings",
@@ -135,6 +136,7 @@ const ADMIN_NOTIFICATION_TAB_BY_TYPE = {
   channel_request: "support",
   user_warning: "warnings",
   user_support: "usersupport",
+  user_feedback: "feedback",
 };
 
 const tabForAdminNotificationType = (type) => {

@@ -396,6 +396,34 @@ export const updateAdminUserSupportRequestStatus = async (id, status) => {
   return response.data;
 };
 
+export const fetchAdminFeedbackCategories = async () => {
+  const response = await api.get('/admin/feedback/categories');
+  return response.data;
+};
+
+export const createAdminFeedbackCategory = async (payload) => {
+  const response = await api.post('/admin/feedback/categories', payload);
+  return response.data;
+};
+
+export const updateAdminFeedbackCategory = async (id, payload) => {
+  const response = await api.patch(
+    `/admin/feedback/categories/${id}`,
+    payload
+  );
+  return response.data;
+};
+
+export const fetchAdminFeedback = async (params = {}) => {
+  const response = await api.get('/admin/feedback', { params });
+  return response.data;
+};
+
+export const updateAdminFeedback = async (id, payload) => {
+  const response = await api.patch(`/admin/feedback/${id}`, payload);
+  return response.data;
+};
+
 export const fetchAdminSubscriptionPlans = async () => {
   const response = await api.get('/admin/subscriptions/plans');
   return response.data;

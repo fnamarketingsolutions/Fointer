@@ -97,6 +97,10 @@ export const listNotifications = async (req, res) => {
         query.type = allowedTypes.includes("user_support")
           ? "user_support"
           : "__none__";
+      } else if (filter === "feedback" || filter === "user_feedback") {
+        query.type = allowedTypes.includes("user_feedback")
+          ? "user_feedback"
+          : "__none__";
       }
     } else if (filter === "unread") {
       query.readAt = null;

@@ -23,6 +23,7 @@ export const NOTIFICATION_TYPES = [
   "content_report",
   "channel_request",
   "user_support",
+  "user_feedback",
   "listing_inquiry",
   "direct_message",
   "direct_call",
@@ -39,6 +40,7 @@ export const ADMIN_NOTIFICATION_TYPES = [
   "channel_request",
   "user_warning",
   "user_support",
+  "user_feedback",
 ];
 
 export const SYSTEM_NOTIFICATION_TYPES = [
@@ -67,6 +69,7 @@ export const ENTITY_KINDS = [
   "invite",
   "support_ticket",
   "user_support",
+  "user_feedback",
   "report",
   "user",
   "listing",

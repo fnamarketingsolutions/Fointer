@@ -6,6 +6,7 @@ import Community from "../models/community.js";
 import Report from "../models/report.js";
 import SupportTicket from "../models/supportTicket.js";
 import UserSupportRequest from "../models/userSupportRequest.js";
+import UserFeedback from "../models/userFeedback.js";
 import { sendServerError } from "../utils/safeError.js";
 import {
   parsePagination,
@@ -423,6 +424,10 @@ export const getAdminNavBadges = async (req, res) => {
     if (canAccessAdminTab(req.user, "usersupport")) {
       keys.push("usersupport");
       tasks.push(UserSupportRequest.countDocuments({ status: "pending" }));
+    }
+    if (canAccessAdminTab(req.user, "feedback")) {
+      keys.push("feedback");
+      tasks.push(UserFeedback.countDocuments({ status: "new" }));
     }
     if (canAccessAdminTab(req.user, "analytics")) {
       keys.push("analytics");

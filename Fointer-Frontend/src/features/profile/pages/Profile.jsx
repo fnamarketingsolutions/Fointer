@@ -41,6 +41,7 @@ import { timeAgo } from "../../../shared/utils/date";
 import FollowUserList from "../components/FollowUserList";
 import BlockedUserList from "../components/BlockedUserList";
 import InviteFriendsCard from "../components/InviteFriendsCard";
+import SendFeedbackCard from "../components/SendFeedbackCard";
 
 const TABS = [
   { id: "profile", label: "Profile" },
@@ -52,6 +53,7 @@ const TABS = [
   { id: "security", label: "Security" },
   { id: "subscription", label: "Ad-Free" },
   { id: "referral", label: "Referral Link" },
+  { id: "feedback", label: "Feedback" },
 ];
 
 const sanitizeUsernameInput = (value) =>
@@ -1189,6 +1191,18 @@ export default function Profile() {
           <InviteFriendsCard />
         </section>
       )}
+
+      {tab === "feedback" ? (
+        <section className="space-y-3" aria-label="Send feedback">
+          <div>
+            <h2 className="text-lg font-semibold text-fo-text">Feedback</h2>
+            <p className="text-sm text-fo-subtle mt-1">
+              Tell us how Fointer is working for you. We read every submission.
+            </p>
+          </div>
+          <SendFeedbackCard />
+        </section>
+      ) : null}
       <ProfilePhotoViewer
         src={photoOpen ? profile?.avatar : ""}
         alt={profile?.name || profile?.username || "Profile photo"}

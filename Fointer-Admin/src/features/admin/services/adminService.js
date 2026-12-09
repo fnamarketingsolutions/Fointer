@@ -272,6 +272,11 @@ export const fetchAdminReferrals = async (params = {}) => {
   return response.data;
 };
 
+export const assignAdminReferral = async (payload) => {
+  const response = await api.post('/referrals/admin/assign', payload);
+  return response.data;
+};
+
 export const createSponsoredPackage = async (payload) => {
   const response = await api.post('/marketplace/admin/sponsorship-packages', payload);
   return response.data;

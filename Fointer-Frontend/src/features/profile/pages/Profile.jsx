@@ -10,6 +10,7 @@ import {
   LuRefreshCw as RefreshCw,
   LuSave as Save,
   LuShare2 as Share2,
+  LuBan as Ban,
   LuShield as Shield,
   LuTrash2 as Trash2,
   LuUsers as Users,
@@ -38,6 +39,7 @@ import { normalizeUsername } from "../../../shared/services/profileLinks";
 import { formatCommunityType } from "../../../shared/utils/community";
 import { timeAgo } from "../../../shared/utils/date";
 import FollowUserList from "../components/FollowUserList";
+import BlockedUserList from "../components/BlockedUserList";
 import InviteFriendsCard from "../components/InviteFriendsCard";
 
 const TABS = [
@@ -45,6 +47,7 @@ const TABS = [
   { id: "posts", label: "My Posts" },
   { id: "followers", label: "Followers" },
   { id: "following", label: "Following" },
+  { id: "blocked", label: "Blocked" },
   { id: "communities", label: "Communities" },
   { id: "security", label: "Security" },
   { id: "subscription", label: "Ad-Free" },
@@ -1157,6 +1160,22 @@ export default function Profile() {
 
       {tab === "following" && handle ? (
         <FollowUserList username={handle} mode="following" />
+      ) : null}
+
+      {tab === "blocked" ? (
+        <section className="space-y-3" aria-label="Blocked users">
+          <div>
+            <h2 className="text-lg font-semibold text-fo-text inline-flex items-center gap-2">
+              <Ban size={16} className="text-fo-accent" aria-hidden />
+              Blocked users
+            </h2>
+            <p className="text-sm text-fo-subtle mt-1">
+              People you blocked can’t message you or show up in your feed until
+              you unblock them.
+            </p>
+          </div>
+          <BlockedUserList />
+        </section>
       ) : null}
 
       {tab === "referral" && (

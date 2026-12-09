@@ -55,12 +55,4 @@ export const deleteMessage = async (conversationId, messageId) => {
   return response.data;
 };
 
-export const blockUser = async (payload) => {
-  const response = await api.post('/blocks', payload);
-  return response.data;
-};
-
-export const unblockUser = async (username) => {
-  const response = await api.delete(`/blocks/${encodeURIComponent(username)}`);
-  return response.data;
-};
+export { blockUser, unblockUser, listBlockedUsers } from '../../../api/blocks';

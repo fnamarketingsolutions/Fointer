@@ -6,6 +6,7 @@ import {
   getViewerFollowFlags,
   isFollowing,
 } from "../utils/followHelpers.js";
+import { isMessagingBlocked } from "./block.controller.js";
 import { findUserByUsername } from "../utils/username.js";
 import { notify, personName } from "../utils/notify.js";
 import { sendServerError } from "../utils/safeError.js";
@@ -35,6 +36,13 @@ export const followUser = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: "You cannot follow yourself.",
+      });
+    }
+
+    if (await isMessagingBlocked(req.user._id, target._id)) {
+      return res.status(403).json({
+        success: false,
+        message: "You can’t follow this user while a block is active.",
       });
     }
 
@@ -136,6 +144,20 @@ const listFollowRelations = async (req, res, field) => {
 
     const isOwner =
       req.user && String(req.user._id) === String(user._id);
+
+    if (
+      !isOwner &&
+      req.user &&
+      (await isMessagingBlocked(req.user._id, user._id))
+    ) {
+      return res.status(200).json({
+        success: true,
+        users: [],
+        hidden: true,
+        message: "This profile isn’t available.",
+      });
+    }
+
     const listHidden =
       field === "following"
         ? Boolean(user.hideFollowersList)

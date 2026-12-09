@@ -8,6 +8,7 @@ import {
   OPEN_FEED_COMMUNITY_TYPES,
 } from "../utils/communityPermissions.js";
 import { sendServerError } from "../utils/safeError.js";
+import { getBlockedUserIds } from "../utils/blockHelpers.js";
 
 const OPEN_FEED_CACHE_MS = 15_000;
 let openFeedIdsCache = { ids: null, at: 0 };
@@ -86,9 +87,10 @@ const formatSearchProfile = (user) => ({
 });
 
 const searchPosts = async (term, userId, limit) => {
-  const [openFeedIds, joinedIds] = await Promise.all([
+  const [openFeedIds, joinedIds, blockedIds] = await Promise.all([
     getOpenFeedCommunityIds(),
     getJoinedCommunityIds(userId),
+    getBlockedUserIds(userId),
   ]);
 
   const scopeSet = new Set([
@@ -110,6 +112,7 @@ const searchPosts = async (term, userId, limit) => {
           { text: { $regex: term, $options: "i" } },
         ],
       },
+      ...(blockedIds.length ? [{ author: { $nin: blockedIds } }] : []),
     ],
   };
 
@@ -138,6 +141,14 @@ const searchCommunities = async (term, limit) => {
 };
 
 const searchProfiles = async (term, limit, excludeUserId) => {
+  const blockedIds = excludeUserId
+    ? await getBlockedUserIds(excludeUserId)
+    : [];
+  const excludeIds = [
+    ...(excludeUserId ? [excludeUserId] : []),
+    ...blockedIds,
+  ];
+
   const filter = {
     status: "active",
     $or: [
@@ -147,8 +158,8 @@ const searchProfiles = async (term, limit, excludeUserId) => {
     ],
   };
 
-  if (excludeUserId) {
-    filter._id = { $ne: excludeUserId };
+  if (excludeIds.length) {
+    filter._id = { $nin: excludeIds };
   }
 
   const users = await User.find(filter)

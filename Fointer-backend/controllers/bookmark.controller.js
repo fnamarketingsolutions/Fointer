@@ -18,6 +18,7 @@ import {
   canViewPost,
   formatPostForBookmark,
 } from "./post.controller.js";
+import { getBlockedUserIds } from "../utils/blockHelpers.js";
 
 export const toggleMyBookmark = async (req, res) => {
   try {
@@ -98,12 +99,19 @@ export const listMyBookmarks = async (req, res) => {
       .filter((row) => row.targetType === "listing")
       .map((row) => row.targetId);
 
+    const blockedIds = await getBlockedUserIds(req.user._id);
+    const blockedSet = new Set(blockedIds.map(String));
+    const postQuery = {
+      _id: { $in: postIds },
+      isArchived: { $ne: true },
+    };
+    if (blockedIds.length) {
+      postQuery.author = { $nin: blockedIds };
+    }
+
     const [posts, listings, freeListings] = await Promise.all([
       postIds.length
-        ? Post.find({
-            _id: { $in: postIds },
-            isArchived: { $ne: true },
-          })
+        ? Post.find(postQuery)
             .populate("author", "username name avatar role")
             .populate("community", "name shortCode coverImage type")
             .lean()
@@ -148,6 +156,8 @@ export const listMyBookmarks = async (req, res) => {
         const listing = listingMap[String(row.targetId)];
         if (!listing) continue;
         if (!["active", "sold"].includes(listing.status)) continue;
+        const sellerId = String(listing.seller?._id || listing.seller || "");
+        if (sellerId && blockedSet.has(sellerId)) continue;
         items.push({
           id: row._id,
           targetType: "listing",

@@ -2,7 +2,8 @@ import "./config/loadEnv.js";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
-import dns from "dns"; 
+import dns from "dns";
+import net from "net";
 import http from "http";
 import { Server } from "socket.io";
 import cookieParser from "cookie-parser";
@@ -52,7 +53,15 @@ import { csrfProtect } from "./middleware/csrf.middleware.js";
 import { sharePostImage, sharePostPlayer, sharePostPreview, shareStorePreview } from "./controllers/sharePreview.controller.js";
 
 dns.setServers(["8.8.8.8", "8.8.4.4"]);
- 
+
+// EC2 (af-south-1) has no IPv6 route and Node's default 250ms per-address
+// connect window is too short, so outbound calls to Google (Firebase OAuth/FCM)
+// failed with ETIMEDOUT. Prefer IPv4 and give each attempt enough time.
+dns.setDefaultResultOrder("ipv4first");
+net.setDefaultAutoSelectFamilyAttemptTimeout(
+  Number(process.env.NET_FAMILY_ATTEMPT_TIMEOUT_MS) || 3000
+);
+
 const app = express();
 const server = http.createServer(app);
 const PORT = process.env.PORT;

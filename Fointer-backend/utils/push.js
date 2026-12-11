@@ -98,6 +98,57 @@ const staleToken = (error) => {
   );
 };
 
+/** Raw Apple device tokens are 64 hex chars; FCM registration tokens are not. */
+export const isRawApnsToken = (token) =>
+  /^[a-f0-9]{64}$/i.test(String(token || "").trim());
+
+const iosBundleId = () =>
+  String(process.env.IOS_BUNDLE_ID || "com.fointerapp").trim();
+
+const iosApnsSandbox = () =>
+  String(process.env.IOS_APNS_SANDBOX || "false").trim().toLowerCase() === "true";
+
+/**
+ * Convert raw APNs device tokens into FCM registration tokens via Google's
+ * IID batchImport API. Returns Map<apnsToken, fcmToken> for successful rows.
+ */
+export const convertApnsTokens = async (apnsTokens) => {
+  const converted = new Map();
+  const list = [...new Set((apnsTokens || []).map((t) => String(t || "").trim()))].filter(
+    isRawApnsToken
+  );
+  if (!list.length || !getMessaging()) return converted;
+
+  const accessToken = await getApps()[0].options.credential.getAccessToken();
+  for (let offset = 0; offset < list.length; offset += 100) {
+    const batch = list.slice(offset, offset + 100);
+    const response = await fetch("https://iid.googleapis.com/iid/v1:batchImport", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken.access_token}`,
+        access_token_auth: "true",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        application: iosBundleId(),
+        sandbox: iosApnsSandbox(),
+        apns_tokens: batch,
+      }),
+    });
+    if (!response.ok) {
+      const text = await response.text().catch(() => "");
+      throw new Error(`APNs token import failed (${response.status}): ${text.slice(0, 200)}`);
+    }
+    const data = await response.json();
+    for (const row of data?.results || []) {
+      if (row?.status === "OK" && row.registration_token && row.apns_token) {
+        converted.set(String(row.apns_token), String(row.registration_token));
+      }
+    }
+  }
+  return converted;
+};
+
 /**
  * Admin diagnostic: can this server reach Google and mint an FCM access token?
  * Catches network (ETIMEDOUT) and credential problems without sending a push.

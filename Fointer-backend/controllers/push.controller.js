@@ -3,7 +3,9 @@ import {
   ANDROID_CHANNEL_ID,
   getWebPushConfig,
   checkPushHealth,
+  convertApnsTokens,
   isPushConfigured,
+  isRawApnsToken,
 } from "../utils/push.js";
 import { sendServerError } from "../utils/safeError.js";
 
@@ -35,7 +37,7 @@ export const getPushConfig = async (_req, res) => {
 
 export const registerPushDevice = async (req, res) => {
   try {
-    const token = cleanToken(req.body?.token);
+    let token = cleanToken(req.body?.token);
     const platform = String(req.body?.platform || "").trim().toLowerCase();
     const deviceId = cleanDeviceId(req.body?.deviceId);
 
@@ -50,6 +52,23 @@ export const registerPushDevice = async (req, res) => {
         success: false,
         message: "Platform must be web, android, or ios.",
       });
+    }
+
+    // Older iOS builds send the raw APNs token, which FCM rejects. Swap it for
+    // an FCM registration token so those users still receive pushes.
+    if (platform === "ios" && isRawApnsToken(token)) {
+      try {
+        const converted = await convertApnsTokens([token]);
+        const fcmToken = converted.get(token);
+        if (!fcmToken) {
+          console.error("iOS APNs token could not be converted to an FCM token.");
+          return res.status(200).json({ success: true, platform, registered: false });
+        }
+        token = fcmToken;
+      } catch (error) {
+        console.error("iOS APNs token conversion failed:", error?.message || error);
+        return res.status(200).json({ success: true, platform, registered: false });
+      }
     }
 
     await PushDevice.findOneAndUpdate(

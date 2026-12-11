@@ -1,6 +1,7 @@
 import {
   getReferralDashboard,
   getAdminReferrals,
+  adminAssignReferral,
   ensureUserReferralCode,
   buildInviteLink,
 } from "../services/referral.service.js";
@@ -52,5 +53,41 @@ export const listAdminReferrals = async (req, res) => {
     });
   } catch (error) {
     return sendServerError(res, error, "Unable to load referral admin data.");
+  }
+};
+
+/** Admin: attribute an unreferred user under a referrer. */
+export const assignAdminReferral = async (req, res) => {
+  try {
+    const result = await adminAssignReferral({
+      referrerUsername: req.body?.referrerUsername,
+      referrerCode: req.body?.referrerCode,
+      refereeUsername: req.body?.refereeUsername,
+      refereeUserId: req.body?.refereeUserId,
+    });
+
+    if (!result?.ok) {
+      const status =
+        result?.code === "referrer_not_found" ||
+        result?.code === "referee_not_found"
+          ? 404
+          : 400;
+      return res.status(status).json({
+        success: false,
+        code: result?.code || "assign_failed",
+        message: result?.message || "Could not assign referral.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message:
+        result.referral?.status === "qualified"
+          ? "Referral assigned and marked qualified."
+          : "Referral assigned (pending email verification).",
+      referral: result.referral,
+    });
+  } catch (error) {
+    return sendServerError(res, error, "Unable to assign referral.");
   }
 };

@@ -5,6 +5,8 @@ import {
   generateReferralCodeCandidate,
   normalizeReferralCode,
 } from "../utils/referralCode.js";
+import { findUserByUsername, normalizeUsername } from "../utils/username.js";
+import { parseObjectIdInput } from "../utils/shortCode.js";
 import { notify, personName, snapshotEntity } from "../utils/notify.js";
 
 const CODE_MAX_ATTEMPTS = 12;
@@ -112,6 +114,177 @@ export const attachReferralOnSignup = async ({
     console.error("[referral] attach failed:", err?.message || err);
     return { attached: false, reason: "error" };
   }
+};
+
+/**
+ * Admin-only: attribute an existing unreferred user under a referrer.
+ * Does not notify. Qualifies immediately when referee email is verified.
+ */
+export const adminAssignReferral = async ({
+  referrerUsername,
+  referrerCode,
+  refereeUsername,
+  refereeUserId,
+} = {}) => {
+  const code = normalizeReferralCode(referrerCode);
+  const referrerHandle = normalizeUsername(referrerUsername);
+
+  let referrer = null;
+  // Prefer username when provided so a handle cannot collide with another user's code.
+  if (referrerHandle) {
+    referrer = await findUserByUsername(referrerHandle, {
+      select: "_id username name email avatar status referralCode",
+      status: null,
+      lean: true,
+    });
+  }
+  if (!referrer && code) {
+    referrer = await User.findOne({ referralCode: code })
+      .select("_id username name email avatar status referralCode")
+      .lean();
+  }
+
+  if (!referrer) {
+    return {
+      ok: false,
+      code: "referrer_not_found",
+      message: "Referrer not found. Use a valid username or referral code.",
+    };
+  }
+
+  if (!referrer.referralCode) {
+    const ensured = await ensureUserReferralCode(referrer._id);
+    referrer = { ...referrer, referralCode: ensured };
+  }
+
+  if (referrer.status === "banned" || referrer.status === "suspended") {
+    return {
+      ok: false,
+      code: "referrer_inactive",
+      message: "Referrer account is banned or suspended.",
+    };
+  }
+
+  const refereeId = parseObjectIdInput(refereeUserId);
+  const refereeHandle = normalizeUsername(refereeUsername);
+  let referee = null;
+  if (refereeId) {
+    referee = await User.findById(refereeId)
+      .select(
+        "_id username name email avatar status referralCode referredBy isEmailVerified"
+      )
+      .lean();
+  } else if (refereeHandle) {
+    referee = await findUserByUsername(refereeHandle, {
+      select:
+        "_id username name email avatar status referralCode referredBy isEmailVerified",
+      status: null,
+      lean: true,
+    });
+  }
+
+  if (!referee) {
+    return {
+      ok: false,
+      code: "referee_not_found",
+      message: "Referee user not found.",
+    };
+  }
+
+  if (String(referrer._id) === String(referee._id)) {
+    return {
+      ok: false,
+      code: "same_user",
+      message: "A user cannot refer themselves.",
+    };
+  }
+
+  if (referee.referredBy) {
+    return {
+      ok: false,
+      code: "already_attributed",
+      message: "This user already has a referrer. Overwrite is not allowed.",
+    };
+  }
+
+  const existing = await Referral.findOne({ referee: referee._id })
+    .select("_id")
+    .lean();
+  if (existing) {
+    return {
+      ok: false,
+      code: "already_attributed",
+      message: "This user already has a referral attribution.",
+    };
+  }
+
+  const qualified = Boolean(referee.isEmailVerified);
+  const now = new Date();
+  const usedCode = normalizeReferralCode(referrer.referralCode);
+
+  const updated = await User.updateOne(
+    {
+      _id: referee._id,
+      $or: [{ referredBy: null }, { referredBy: { $exists: false } }],
+    },
+    { $set: { referredBy: referrer._id } }
+  );
+
+  if (!updated.modifiedCount && !updated.matchedCount) {
+    return {
+      ok: false,
+      code: "already_attributed",
+      message: "This user already has a referrer. Overwrite is not allowed.",
+    };
+  }
+
+  // Race: another writer set referredBy between our read and update.
+  if (!updated.modifiedCount) {
+    const fresh = await User.findById(referee._id).select("referredBy").lean();
+    if (fresh?.referredBy) {
+      return {
+        ok: false,
+        code: "already_attributed",
+        message: "This user already has a referrer. Overwrite is not allowed.",
+      };
+    }
+  }
+
+  let referral;
+  try {
+    referral = await Referral.create({
+      referrer: referrer._id,
+      referee: referee._id,
+      codeUsed: usedCode,
+      status: qualified ? "qualified" : "pending",
+      qualifiedAt: qualified ? now : null,
+      notifiedAt: null,
+      source: "admin",
+    });
+  } catch (err) {
+    if (err?.code === 11000) {
+      return {
+        ok: false,
+        code: "already_attributed",
+        message: "This user already has a referral attribution.",
+      };
+    }
+    throw err;
+  }
+
+  return {
+    ok: true,
+    referral: {
+      id: String(referral._id),
+      status: referral.status,
+      codeUsed: referral.codeUsed,
+      source: referral.source,
+      createdAt: referral.createdAt,
+      qualifiedAt: referral.qualifiedAt,
+      referrer: mapReferralPerson(referrer),
+      referee: mapReferralPerson(referee),
+    },
+  };
 };
 
 /**
@@ -311,6 +484,7 @@ export const getAdminReferrals = async ({
       id: String(row._id),
       status: row.status,
       codeUsed: row.codeUsed,
+      source: row.source || "signup",
       createdAt: row.createdAt,
       qualifiedAt: row.qualifiedAt,
       notifiedAt: row.notifiedAt,

@@ -40,6 +40,12 @@ const referralSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    /** How attribution was created: organic signup vs admin correction. */
+    source: {
+      type: String,
+      enum: ["signup", "admin"],
+      default: "signup",
+    },
   },
   { timestamps: true }
 );

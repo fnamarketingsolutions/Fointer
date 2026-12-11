@@ -30,6 +30,7 @@ import {
   LuSparkles as Sparkles,
   LuUserPlus as UserPlus,
   LuCreditCard as CreditCard,
+  LuMessageSquareText as MessageSquareText,
 } from 'react-icons/lu';
 
 import PanelShell from '../../../shared/layouts/PanelShell';
@@ -58,6 +59,7 @@ const StoreManagement = lazyWithRetry(() => import('./menus/StoreManagement'));
 const SponsorshipManagement = lazyWithRetry(() => import('./menus/SponsorshipManagement'));
 const SubscriptionManagement = lazyWithRetry(() => import('./menus/SubscriptionManagement'));
 const ReferralManagement = lazyWithRetry(() => import('./menus/ReferralManagement'));
+const FeedbackManagement = lazyWithRetry(() => import('./menus/FeedbackManagement'));
 const AdminListingDetail = lazyWithRetry(() => import('./menus/AdminListingDetail'));
 const AdminManagement = lazyWithRetry(() => import('./menus/AdminManagement'));
 const WarningCenter = lazyWithRetry(() => import('./menus/WarningCenter'));
@@ -86,6 +88,7 @@ const NAV_ITEMS = [
   { id: 'warnings', label: 'Warnings Management', icon: AlertTriangle },
   { id: 'support', label: 'Support Tools', icon: LifeBuoy },
   { id: 'usersupport', label: 'User Support Management', icon: Headset },
+  { id: 'feedback', label: 'Feedback', icon: MessageSquareText },
   { id: 'banners', label: 'Banner Management', icon: ImageIcon },
   { id: 'broadcasts', label: 'Broadcast Management', icon: Megaphone },
   { id: 'admins', label: 'Admin Management', icon: UserCog },
@@ -127,7 +130,7 @@ function TabRoute({ tab, fallbackTo, children, soft = false }) {
   return children;
 }
 
-const BADGE_TABS = new Set(['support', 'usersupport', 'analytics']);
+const BADGE_TABS = new Set(['support', 'usersupport', 'feedback', 'analytics']);
 
 const AdminDashboard = () => {
   const navigate = useNavigate();
@@ -384,6 +387,14 @@ const AdminDashboard = () => {
             element={
               <TabRoute tab="usersupport" fallbackTo={defaultTab}>
                 <UserSupportManagement />
+              </TabRoute>
+            }
+          />
+          <Route
+            path="feedback"
+            element={
+              <TabRoute tab="feedback" fallbackTo={defaultTab}>
+                <FeedbackManagement />
               </TabRoute>
             }
           />

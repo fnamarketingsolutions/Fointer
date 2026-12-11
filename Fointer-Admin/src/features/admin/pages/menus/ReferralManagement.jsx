@@ -7,7 +7,10 @@ import {
   LuSearch as Search,
   LuUserPlus as UserPlus,
 } from "react-icons/lu";
-import { fetchAdminReferrals } from "../../services/adminService";
+import {
+  assignAdminReferral,
+  fetchAdminReferrals,
+} from "../../services/adminService";
 import { useToast } from "../../../../shared/components/feedback/ToastContext";
 import { getErrorMessage } from "../../../../shared/utils/errors";
 
@@ -44,6 +47,9 @@ export default function ReferralManagement() {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
+  const [referrerInput, setReferrerInput] = useState("");
+  const [refereeInput, setRefereeInput] = useState("");
+  const [assigning, setAssigning] = useState(false);
 
   const load = useCallback(
     async ({ cursor, append } = {}) => {
@@ -84,6 +90,40 @@ export default function ReferralManagement() {
     setQ(searchInput.trim());
   };
 
+  const submitAssign = async (event) => {
+    event.preventDefault();
+    const referrerRaw = referrerInput.trim().replace(/^@+/, "");
+    const refereeRaw = refereeInput.trim().replace(/^@+/, "");
+    if (!referrerRaw || !refereeRaw) {
+      showToast("Enter both referrer and referee.");
+      return;
+    }
+    if (
+      !window.confirm(
+        `Assign @${refereeRaw} under ${referrerRaw}? This cannot be changed later.`
+      )
+    ) {
+      return;
+    }
+
+    setAssigning(true);
+    try {
+      const data = await assignAdminReferral({
+        referrerUsername: referrerRaw,
+        referrerCode: referrerRaw,
+        refereeUsername: refereeRaw,
+      });
+      showToast(data?.message || "Referral assigned.");
+      setReferrerInput("");
+      setRefereeInput("");
+      await load();
+    } catch (err) {
+      showToast(getErrorMessage(err, "Failed to assign referral."));
+    } finally {
+      setAssigning(false);
+    }
+  };
+
   return (
     <div className="w-full max-w-5xl mx-auto space-y-5 text-fo-text">
       <header className="flex items-start justify-between gap-3">
@@ -120,6 +160,57 @@ export default function ReferralManagement() {
           </div>
         ))}
       </div>
+
+      <section className="rounded-2xl border border-fo-border bg-fo-surface p-4 space-y-3">
+        <div>
+          <h2 className="text-sm font-semibold">Assign referral</h2>
+          <p className="mt-1 text-xs text-fo-subtle">
+            Link a user who signed up without a code under another user’s
+            invite. Only works if the referee has no referrer yet.
+          </p>
+        </div>
+        <form
+          onSubmit={submitAssign}
+          className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1fr_auto]"
+        >
+          <label className="space-y-1">
+            <span className="block text-[11px] uppercase tracking-wide text-fo-subtle">
+              Referrer (username or code)
+            </span>
+            <input
+              type="text"
+              value={referrerInput}
+              onChange={(e) => setReferrerInput(e.target.value)}
+              placeholder="@username or CODE"
+              className="w-full min-h-10 rounded-xl border border-fo-border bg-fo-bg px-3 text-sm text-fo-text placeholder:text-fo-subtle"
+              disabled={assigning}
+            />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[11px] uppercase tracking-wide text-fo-subtle">
+              Referee (username)
+            </span>
+            <input
+              type="text"
+              value={refereeInput}
+              onChange={(e) => setRefereeInput(e.target.value)}
+              placeholder="@username"
+              className="w-full min-h-10 rounded-xl border border-fo-border bg-fo-bg px-3 text-sm text-fo-text placeholder:text-fo-subtle"
+              disabled={assigning}
+            />
+          </label>
+          <div className="flex items-end">
+            <button
+              type="submit"
+              disabled={assigning}
+              className="inline-flex w-full sm:w-auto items-center justify-center gap-2 min-h-10 px-4 rounded-xl bg-fo-accent text-black text-sm font-semibold disabled:opacity-60"
+            >
+              {assigning ? <Loader2 size={14} className="animate-spin" /> : null}
+              Assign
+            </button>
+          </div>
+        </form>
+      </section>
 
       <section className="rounded-2xl border border-fo-border bg-fo-surface">
         <button
@@ -269,6 +360,7 @@ export default function ReferralManagement() {
                 <th className="p-3 font-medium">Referee</th>
                 <th className="p-3 font-medium">Code</th>
                 <th className="p-3 font-medium">Status</th>
+                <th className="p-3 font-medium">Source</th>
                 <th className="p-3 font-medium">Created</th>
                 <th className="p-3 font-medium">Qualified</th>
               </tr>
@@ -326,6 +418,9 @@ export default function ReferralManagement() {
                     >
                       {row.status}
                     </span>
+                  </td>
+                  <td className="p-3 align-top text-fo-subtle capitalize">
+                    {row.source || "signup"}
                   </td>
                   <td className="p-3 align-top text-fo-subtle">
                     {formatWhen(row.createdAt)}

@@ -100,3 +100,12 @@ export const turnCredentialRateLimit = rateLimit({
   legacyHeaders: false,
   message: jsonLimitMessage("Too many call network setup requests. Try again later."),
 });
+
+/** Pageview / traffic collect — high enough for SPA navigation, still bounded. */
+export const analyticsCollectRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 400,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: jsonLimitMessage("Too many analytics events. Please try again later."),
+});

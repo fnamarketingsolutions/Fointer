@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Link,
   useNavigate,
@@ -8,12 +8,15 @@ import {
 import {
   LuArrowLeft as ArrowLeft,
   LuAward as Award,
+  LuBan as Ban,
+  LuEllipsis as Ellipsis,
   LuLoaderCircle as Loader2,
   LuMessageCircle as MessageCircle,
   LuRepeat2 as Repeat2,
   LuStore as StoreIcon,
 } from "react-icons/lu";
 import { fetchPublicProfile } from "../../../api/profile";
+import { blockUser, unblockUser } from "../../../api/blocks";
 import { useAuth } from "../../../context/AuthContext";
 import ProfileAvatar from "../../../shared/components/ProfileAvatar";
 import ProfilePhotoViewer from "../../../shared/components/ProfilePhotoViewer";
@@ -79,6 +82,9 @@ export default function PublicProfile() {
   const [loadedUsername, setLoadedUsername] = useState("");
   const [error, setError] = useState("");
   const [messaging, setMessaging] = useState(false);
+  const [blocking, setBlocking] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef(null);
   const [photoOpen, setPhotoOpen] = useState(false);
   const [storesResult, setStoresResult] = useState(null);
   const [storesRetry, setStoresRetry] = useState(0);
@@ -131,7 +137,13 @@ export default function PublicProfile() {
   }, [username]);
 
   useEffect(() => {
-    if (tab !== "stores" || !profile?.id) return undefined;
+    const restricted = Boolean(
+      profile?.restricted ||
+        profile?.blockState?.isBlocked ||
+        profile?.blockState?.blockedByMe ||
+        profile?.blockState?.blockedMe
+    );
+    if (tab !== "stores" || !profile?.id || restricted) return undefined;
 
     let cancelled = false;
     const requestKey = `${profile.id}:${storesRetry}`;
@@ -175,6 +187,15 @@ export default function PublicProfile() {
       navigate("/profile", { replace: true });
     }
   }, [user, username, navigate]);
+
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const onPointerDown = (event) => {
+      if (!menuRef.current?.contains(event.target)) setMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [menuOpen]);
 
   const author = useMemo(
     () =>
@@ -281,9 +302,23 @@ export default function PublicProfile() {
     );
   };
 
+  const blockedByMe = Boolean(profile.blockState?.blockedByMe);
+  const blockedMe = Boolean(profile.blockState?.blockedMe);
+  const isRestricted = Boolean(
+    profile.restricted || profile.blockState?.isBlocked || blockedByMe || blockedMe
+  );
+
   const handleMessage = async () => {
     if (!user) {
       navigate("/login", { state: { from: profilePath } });
+      return;
+    }
+    if (isRestricted) {
+      showToast(
+        blockedByMe
+          ? "Unblock this user to send a message."
+          : "You can’t message this user."
+      );
       return;
     }
     setMessaging(true);
@@ -308,46 +343,159 @@ export default function PublicProfile() {
     navigate("/login", { state: { from: profilePath } });
   };
 
+  const handleToggleBlock = async () => {
+    if (!user) {
+      navigate("/login", { state: { from: profilePath } });
+      return;
+    }
+    setMenuOpen(false);
+    if (!blockedByMe) {
+      const ok = window.confirm(
+        `Block @${handle}? They won’t be able to message you, and you won’t see each other’s profiles until you unblock.`
+      );
+      if (!ok) return;
+    }
+
+    setBlocking(true);
+    try {
+      if (blockedByMe) {
+        const data = await unblockUser(profile.username);
+        showToast(data?.message || "User unblocked.");
+        await loadProfile();
+      } else {
+        const data = await blockUser({
+          username: profile.username,
+          userId: profile.id,
+        });
+        setProfile((prev) =>
+          prev
+            ? {
+                ...prev,
+                restricted: true,
+                isFollowing: false,
+                isFollowedBy: false,
+                avatar: "",
+                bio: "",
+                interests: [],
+                communities: [],
+                posts: [],
+                reposts: [],
+                achievements: [],
+                stats: {
+                  communitiesJoined: 0,
+                  communitiesOwned: 0,
+                  posts: 0,
+                  reposts: 0,
+                  followers: 0,
+                  following: 0,
+                  referrals: 0,
+                },
+                blockState: data?.blockState || {
+                  isBlocked: true,
+                  blockedByMe: true,
+                  blockedMe: false,
+                },
+              }
+            : prev
+        );
+        setStoresResult(null);
+        showToast(data?.message || "User blocked.");
+        await loadProfile();
+      }
+    } catch (err) {
+      showToast(
+        err?.response?.data?.message ||
+          (blockedByMe ? "Could not unblock user." : "Could not block user.")
+      );
+    } finally {
+      setBlocking(false);
+    }
+  };
+
   const followClass =
     "inline-flex items-center justify-center gap-2 min-h-9 px-3.5 rounded-full text-[13px] font-semibold disabled:opacity-60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fo-accent/40";
 
-  const actionButtons = (
+  const actionButtons = blockedMe ? null : (
     <div className="flex flex-wrap items-center gap-2 shrink-0">
-      <button
-        type="button"
-        onClick={handleMessage}
-        disabled={messaging}
-        className="inline-flex items-center gap-1.5 min-h-9 px-3.5 rounded-full border border-fo-border text-[13px] font-medium text-fo-text hover:border-fo-accent/40 hover:text-fo-accent disabled:opacity-60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fo-accent/40"
-      >
-        {messaging ? (
-          <Loader2 size={14} className="animate-spin" />
-        ) : (
-          <MessageCircle size={14} />
-        )}
-        Message
-      </button>
-      {user ? (
-        <FollowButton
-          username={profile.username}
-          initialFollowing={Boolean(profile.isFollowing)}
-          initialFollowedBy={Boolean(profile.isFollowedBy)}
-          onChange={handleFollowChange}
-          className={`${followClass} ${
-            profile.isFollowing
-              ? "border border-fo-border text-fo-text hover:border-red-500/40 hover:text-red-500"
-              : "bg-fo-accent text-black hover:bg-fo-accent-hover"
-          }`}
-        />
-      ) : (
+      {blockedByMe ? (
         <button
           type="button"
-          onClick={requireAuthForFollow}
-          className={`${followClass} bg-fo-accent text-black hover:bg-fo-accent-hover`}
+          onClick={handleToggleBlock}
+          disabled={blocking}
+          className="inline-flex items-center gap-1.5 min-h-9 px-3.5 rounded-full border border-fo-border text-[13px] font-medium text-fo-text hover:border-fo-accent/40 hover:text-fo-accent disabled:opacity-60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fo-accent/40"
         >
-          {profile.isFollowedBy ? "Follow Back" : "Follow"}
+          {blocking ? <Loader2 size={14} className="animate-spin" /> : null}
+          Unblock
         </button>
+      ) : isRestricted ? null : (
+        <>
+          <button
+            type="button"
+            onClick={handleMessage}
+            disabled={messaging}
+            className="inline-flex items-center gap-1.5 min-h-9 px-3.5 rounded-full border border-fo-border text-[13px] font-medium text-fo-text hover:border-fo-accent/40 hover:text-fo-accent disabled:opacity-60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fo-accent/40"
+          >
+            {messaging ? (
+              <Loader2 size={14} className="animate-spin" />
+            ) : (
+              <MessageCircle size={14} />
+            )}
+            Message
+          </button>
+          {user ? (
+            <FollowButton
+              username={profile.username}
+              initialFollowing={Boolean(profile.isFollowing)}
+              initialFollowedBy={Boolean(profile.isFollowedBy)}
+              onChange={handleFollowChange}
+              className={`${followClass} ${
+                profile.isFollowing
+                  ? "border border-fo-border text-fo-text hover:border-red-500/40 hover:text-red-500"
+                  : "bg-fo-accent text-black hover:bg-fo-accent-hover"
+              }`}
+            />
+          ) : (
+            <button
+              type="button"
+              onClick={requireAuthForFollow}
+              className={`${followClass} bg-fo-accent text-black hover:bg-fo-accent-hover`}
+            >
+              {profile.isFollowedBy ? "Follow Back" : "Follow"}
+            </button>
+          )}
+          {user ? (
+            <div ref={menuRef} className="relative shrink-0">
+              <button
+                type="button"
+                onClick={() => setMenuOpen((v) => !v)}
+                disabled={blocking}
+                className="inline-flex items-center justify-center min-h-9 min-w-9 rounded-full border border-fo-border text-fo-muted hover:text-fo-text hover:border-fo-accent/40 disabled:opacity-60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fo-accent/40"
+                aria-label="More profile actions"
+                title="More"
+              >
+                {blocking ? (
+                  <Loader2 size={16} className="animate-spin" />
+                ) : (
+                  <Ellipsis size={16} />
+                )}
+              </button>
+              {menuOpen ? (
+                <div className="absolute right-0 top-10 z-20 min-w-[160px] rounded-xl border border-fo-border bg-fo-surface shadow-[0_8px_24px_rgba(26,22,18,0.08)] py-1">
+                  <button
+                    type="button"
+                    onClick={handleToggleBlock}
+                    className="w-full flex items-center gap-2 px-3 py-2 text-sm text-red-500 hover:bg-fo-surface-hover"
+                  >
+                    <Ban size={14} />
+                    Block @{handle}
+                  </button>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+        </>
       )}
-    </div> 
+    </div>
   );
 
   return shell(
@@ -388,7 +536,7 @@ export default function PublicProfile() {
           {actionButtons}
         </div>
 
-        {profile.achievements?.length ? (
+        {profile.achievements?.length && !isRestricted ? (
           <div className="mt-3 flex flex-wrap gap-1.5">
             {profile.achievements.map((badge) => (
               <button
@@ -404,8 +552,25 @@ export default function PublicProfile() {
             ))}
           </div>
         ) : null}
+
+        {blockedByMe ? (
+          <div className="mt-3 rounded-lg border border-fo-border bg-fo-bg px-3 py-2.5 text-xs text-fo-muted">
+            You blocked @{handle}. Their profile and posts are hidden until you
+            unblock.
+          </div>
+        ) : null}
       </article>
 
+      {isRestricted ? (
+        <EmptyState>
+          {blockedByMe
+            ? "Unblock to see this profile again."
+            : "This profile isn’t available."}
+        </EmptyState>
+      ) : null}
+
+      {!isRestricted ? (
+      <>
       <div
         className="flex items-center gap-1 w-full min-w-0 max-w-full border-b border-fo-border pb-1 overflow-x-auto overscroll-x-contain fointer-scrollbar flex-nowrap [-webkit-overflow-scrolling:touch]"
         role="tablist"
@@ -675,6 +840,8 @@ export default function PublicProfile() {
           </section>
         </div>
       )}
+      </>
+      ) : null}
       <ProfilePhotoViewer
         src={photoOpen ? profile.avatar : ""}
         alt={displayName}

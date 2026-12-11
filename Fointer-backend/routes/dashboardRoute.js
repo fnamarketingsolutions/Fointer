@@ -47,6 +47,10 @@ import {
   getReportingAnalytics,
 } from "../controllers/report.controller.js";
 import {
+  getAdminTraffic,
+  getAdminTrafficUser,
+} from "../controllers/analytics.controller.js";
+import {
   listAdminListings,
   getAdminListing,
   updateAdminListing,
@@ -256,6 +260,18 @@ router.get(
   "/admin/analytics",
   ...adminGate("analytics"),
   getReportingAnalytics
+);
+
+router.get(
+  "/admin/traffic",
+  ...adminGate("analytics"),
+  getAdminTraffic
+);
+
+router.get(
+  "/admin/traffic/users/:userId",
+  ...adminGate("analytics"),
+  getAdminTrafficUser
 );
 
 router.get(

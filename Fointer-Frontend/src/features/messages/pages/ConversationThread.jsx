@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   LuArrowLeft as ArrowLeft,
-  LuBan as Ban,
   LuCheck as Check,
   LuEllipsisVertical as MoreVertical,
   LuFlag as Flag,
@@ -17,14 +16,12 @@ import {
   LuX as X,
 } from "react-icons/lu";
 import {
-  blockUser,
   deleteConversation,
   deleteMessage,
   fetchConversation,
   fetchMessages,
   markConversationRead,
   sendMessage,
-  unblockUser,
   updateMessage,
 } from "../../../api/messages";
 import { emitAck, getLiveSocket, nextJoinToken } from "../../../shared/services/liveSocket";
@@ -168,7 +165,6 @@ export default function ConversationThread() {
   const [editText, setEditText] = useState("");
   const [messageBusyId, setMessageBusyId] = useState(null);
   const [deletingConversation, setDeletingConversation] = useState(false);
-  const [blockBusy, setBlockBusy] = useState(false);
   const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
   const [replyingTo, setReplyingTo] = useState(null);
   const [lockModal, setLockModal] = useState(null);
@@ -380,45 +376,6 @@ export default function ConversationThread() {
     }
   };
 
-  const handleToggleBlock = async () => {
-    const other = conversation?.otherUser || {};
-    const username = other.username;
-    if (!username) return;
-
-    if (!conversation.blockedByMe) {
-      if (
-        !window.confirm(
-          `Block @${username}? They will not be able to message you, and you will not be able to message them until you unblock.`
-        )
-      ) {
-        return;
-      }
-    }
-
-    setBlockBusy(true);
-    try {
-      if (conversation.blockedByMe) {
-        await unblockUser(username);
-        setConversation((prev) =>
-          prev
-            ? { ...prev, isBlocked: false, blockedByMe: false }
-            : prev
-        );
-        showToast("User unblocked.");
-      } else {
-        await blockUser({ username, userId: other.id });
-        setConversation((prev) =>
-          prev ? { ...prev, isBlocked: true, blockedByMe: true } : prev
-        );
-        showToast("User blocked.");
-      }
-    } catch (err) {
-      showToast(err?.response?.data?.message || "Could not update block.");
-    } finally {
-      setBlockBusy(false);
-    }
-  };
-
   const startEdit = (message) => {
     if (message?.canEdit === false) {
       setLockModal({
@@ -581,20 +538,6 @@ export default function ConversationThread() {
           {/* Desktop only — on mobile these live in the ⋯ menu */}
           <button
             type="button"
-            onClick={handleToggleBlock}
-            disabled={blockBusy || (messagingLocked && !conversation.blockedByMe)}
-            className={`hidden sm:inline-flex ${headerIconBtn} hover:text-red-400`}
-            title={conversation.blockedByMe ? "Unblock user" : "Block user"}
-            aria-label={conversation.blockedByMe ? "Unblock user" : "Block user"}
-          >
-            {blockBusy ? (
-              <Loader2 size={16} className="animate-spin" />
-            ) : (
-              <Ban size={16} />
-            )}
-          </button>
-          <button
-            type="button"
             onClick={handleDeleteConversation}
             disabled={deletingConversation}
             className={`hidden sm:inline-flex ${headerIconBtn} hover:text-red-400`}
@@ -617,7 +560,7 @@ export default function ConversationThread() {
             <Flag size={16} />
           </button>
 
-          {/* Mobile: overflow menu for block / delete / report */}
+          {/* Mobile: overflow menu for delete / report */}
           <div className="relative sm:hidden" ref={headerMenuRef}>
             <button
               type="button"
@@ -631,20 +574,6 @@ export default function ConversationThread() {
             </button>
             {headerMenuOpen ? (
               <div className="absolute right-0 top-full mt-1.5 z-30 w-44 rounded-xl border border-fo-border bg-fo-surface shadow-lg py-1 overflow-hidden">
-                <button
-                  type="button"
-                  disabled={
-                    blockBusy || (messagingLocked && !conversation.blockedByMe)
-                  }
-                  onClick={() => {
-                    setHeaderMenuOpen(false);
-                    handleToggleBlock();
-                  }}
-                  className="w-full flex items-center gap-2 px-3 py-2.5 text-left text-xs text-fo-text hover:bg-fo-surface-hover disabled:opacity-50"
-                >
-                  <Ban size={14} className="text-fo-muted" />
-                  {conversation.blockedByMe ? "Unblock user" : "Block user"}
-                </button>
                 <button
                   type="button"
                   disabled={deletingConversation}
@@ -694,7 +623,7 @@ export default function ConversationThread() {
       {messagingLocked ? (
         <div className="mt-3 shrink-0 rounded-xl border border-fo-border bg-fo-surface px-3.5 py-3 text-xs text-fo-subtle">
           {conversation.blockedByMe
-            ? "You blocked this user. Unblock them to send messages again."
+            ? "You blocked this user. Unblock them from their profile or Profile → Blocked to message again."
             : "Messaging is unavailable with this user."}
         </div>
       ) : null}

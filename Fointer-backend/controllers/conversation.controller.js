@@ -308,7 +308,7 @@ export const formatConversation = async (
     ? blockState
     : includeBlock && otherId
       ? await getBlockState(viewerId, otherId)
-      : { isBlocked: false, blockedByMe: false };
+      : { isBlocked: false, blockedByMe: false, blockedMe: false };
 
   return {
     id: conversation._id,
@@ -810,7 +810,11 @@ export const getConversation = async (req, res) => {
       countUnread(conversation, req.user._id),
       otherId
         ? getBlockState(req.user._id, otherId)
-        : Promise.resolve({ isBlocked: false, blockedByMe: false }),
+        : Promise.resolve({
+            isBlocked: false,
+            blockedByMe: false,
+            blockedMe: false,
+          }),
     ]);
     const userMap = new Map([[String(otherId), otherUser]]);
     const formatted = await formatConversation(

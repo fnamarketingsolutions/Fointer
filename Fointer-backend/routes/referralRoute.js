@@ -3,6 +3,7 @@ import {
   getMyInviteLink,
   getMyReferrals,
   listAdminReferrals,
+  assignAdminReferral,
 } from "../controllers/referral.controller.js";
 import {
   authorize,
@@ -21,6 +22,14 @@ router.get(
   authorize("admin"),
   requireAdminTab("referrals"),
   listAdminReferrals
+);
+
+router.post(
+  "/admin/assign",
+  isAuthenticated,
+  authorize("admin"),
+  requireAdminTab("referrals"),
+  assignAdminReferral
 );
 
 export default router;

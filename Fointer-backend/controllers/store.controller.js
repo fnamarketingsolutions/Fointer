@@ -821,6 +821,17 @@ export const listPublicStores = async (req, res) => {
           message: "Owner must be a valid user ID.",
         });
       }
+      if (
+        req.user?._id &&
+        String(req.user._id) !== String(ownerId) &&
+        (await isMessagingBlocked(req.user._id, ownerId))
+      ) {
+        return res.status(200).json({
+          success: true,
+          stores: [],
+          pagination: buildPaginationMeta({ page, limit, total: 0 }),
+        });
+      }
       filter.owner = ownerId;
     }
     const q = String(req.query.q || "").trim();

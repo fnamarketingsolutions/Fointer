@@ -28,6 +28,10 @@ import { escapeRegex } from "../utils/validate.js";
 import { respondIfBanned } from "../utils/bannedKeywords.js";
 import { notify, notifyMany, personName, snippet } from "../utils/notify.js";
 import { getFollowedUserIds } from "../utils/followHelpers.js";
+import {
+  excludeBlockedAuthors,
+  getBlockedUserIds,
+} from "../utils/blockHelpers.js";
 import { getBookmarkMeta } from "../utils/bookmarkHelpers.js";
 import {
   acceptSignedMediaList,
@@ -486,6 +490,10 @@ export const listPosts = async (req, res) => {
     const filter = {};
     const mineOnly = mine === "1" || mine === "true";
     let scopeFilter = null;
+    const blockedIds = mineOnly
+      ? []
+      : await getBlockedUserIds(req.user._id);
+    const blockedSet = new Set(blockedIds.map(String));
 
     if (mineOnly) {
       filter.author = req.user._id;
@@ -524,7 +532,9 @@ export const listPosts = async (req, res) => {
       }
       filter.community = parsedCommunityId;
     } else if (!mineOnly && (communityId === undefined || communityId === null || communityId === "")) {
-      const followedIds = await getFollowedUserIds(req.user._id);
+      const followedIds = (await getFollowedUserIds(req.user._id)).filter(
+        (id) => !blockedSet.has(String(id))
+      );
       let scopeIds = joinedIds;
       if (channel) {
         const channelIds = await getCommunityIdsByChannel(channel);
@@ -592,6 +602,8 @@ export const listPosts = async (req, res) => {
       Object.assign(filter, scopeFilter);
     }
 
+    excludeBlockedAuthors(filter, blockedIds, { skip: mineOnly });
+
     const sort = postListSort(sortBy);
 
     let query = Post.find(filter)
@@ -655,6 +667,17 @@ export const getPost = async (req, res) => {
         success: false,
         message: "You cannot view this post.",
       });
+    }
+
+    const authorId = String(post.author?._id || post.author || "");
+    if (authorId && authorId !== String(req.user._id)) {
+      const blockedIds = await getBlockedUserIds(req.user._id);
+      if (blockedIds.some((id) => String(id) === authorId)) {
+        return res.status(403).json({
+          success: false,
+          message: "You cannot view this post.",
+        });
+      }
     }
 
     const { liked, reshared, saved } = await getViewerEngagement([post._id], req.user._id);
@@ -785,6 +808,9 @@ export const listPublicPosts = async (req, res) => {
 
     const sort = postListSort(sortBy);
     const viewerId = req.user?._id || null;
+    const blockedIds = viewerId ? await getBlockedUserIds(viewerId) : [];
+    const blockedSet = new Set(blockedIds.map(String));
+    excludeBlockedAuthors(filter, blockedIds);
     const pageLimit = enabled ? limit + 1 : limit;
     const hot = getHotSnapshot();
     const serveFromMemory =
@@ -798,7 +824,12 @@ export const listPublicPosts = async (req, res) => {
       !hasContentAdminPower(req.user);
 
     if (serveFromMemory) {
-      const posts = hot.posts.slice(0, limit);
+      const posts = hot.posts
+        .filter((post) => {
+          const authorId = String(post.author?._id || post.author || "");
+          return !authorId || !blockedSet.has(authorId);
+        })
+        .slice(0, limit);
       const viewerKey = viewerId ? String(viewerId) : "";
       const access = viewerKey
         ? hot.accessByUser.get(viewerKey) || {
@@ -1021,6 +1052,21 @@ export const getPublicPost = async (req, res) => {
         success: false,
         message: "This post is not publicly available.",
       });
+    }
+
+    const authorId = String(post.author?._id || post.author || "");
+    if (
+      req.user?._id &&
+      authorId &&
+      authorId !== String(req.user._id)
+    ) {
+      const blockedIds = await getBlockedUserIds(req.user._id);
+      if (blockedIds.some((id) => String(id) === authorId)) {
+        return res.status(404).json({
+          success: false,
+          message: "This post is not publicly available.",
+        });
+      }
     }
 
     const userId = req.user?._id;
@@ -1935,10 +1981,14 @@ export const listMyLikedPosts = async (req, res) => {
       return res.json({ success: true, posts: [] });
     }
 
-    const posts = await Post.find({
+    const blockedIds = await getBlockedUserIds(req.user._id);
+    const postFilter = {
       _id: { $in: postIds },
       isArchived: { $ne: true },
-    })
+    };
+    excludeBlockedAuthors(postFilter, blockedIds);
+
+    const posts = await Post.find(postFilter)
       .populate("author", "username name avatar role")
       .populate("community", "name shortCode coverImage")
       .lean();
@@ -1991,10 +2041,14 @@ export const listMyResharedPosts = async (req, res) => {
       return res.json({ success: true, posts: [] });
     }
 
-    const posts = await Post.find({
+    const blockedIds = await getBlockedUserIds(req.user._id);
+    const postFilter = {
       _id: { $in: postIds },
       isArchived: { $ne: true },
-    })
+    };
+    excludeBlockedAuthors(postFilter, blockedIds);
+
+    const posts = await Post.find(postFilter)
       .populate("author", "username name avatar role")
       .populate("community", "name shortCode coverImage")
       .lean();

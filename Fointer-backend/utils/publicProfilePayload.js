@@ -9,8 +9,48 @@ import {
   getFollowCounts,
   isFollowing,
 } from "./followHelpers.js";
+import { getBlockState } from "../controllers/block.controller.js";
 import { countQualifiedReferrals } from "../services/referral.service.js";
 import { getHotSnapshot } from "./hotReadCache.js";
+
+const emptyBlockState = () => ({
+  isBlocked: false,
+  blockedByMe: false,
+  blockedMe: false,
+});
+
+const restrictedProfilePayload = (user, blockState) => ({
+  id: user._id,
+  username: user.username,
+  name: user.name || user.username,
+  avatar: "",
+  bio: "",
+  interests: [],
+  city: "",
+  state: "",
+  country: "",
+  ageRange: "",
+  createdAt: user.createdAt,
+  isFollowing: false,
+  isFollowedBy: false,
+  hideFollowersList: true,
+  hideFollowingList: true,
+  communities: [],
+  posts: [],
+  reposts: [],
+  achievements: [],
+  restricted: true,
+  blockState,
+  stats: {
+    communitiesJoined: 0,
+    communitiesOwned: 0,
+    posts: 0,
+    reposts: 0,
+    followers: 0,
+    following: 0,
+    referrals: 0,
+  },
+});
 
 const DISCOVERABLE_TYPES = ["public"];
 const LIST_LIMIT = 20;
@@ -321,6 +361,15 @@ const mapReposts = (resharePostIds, repostPosts, reshares) => {
 
 export const buildPublicProfilePayload = async (user, viewer = null) => {
   const viewerId = viewer?._id || null;
+  const blockState = viewerId
+    ? await getBlockState(viewerId, user._id)
+    : emptyBlockState();
+
+  // Either direction: hide profile content until unblock.
+  if (blockState.isBlocked) {
+    return restrictedProfilePayload(user, blockState);
+  }
+
   const hot = getHotSnapshot();
   const cacheReady =
     Array.isArray(hot?.allCommunities) && hot?.accessByUser instanceof Map;
@@ -423,6 +472,8 @@ export const buildPublicProfilePayload = async (user, viewer = null) => {
     isFollowedBy: viewerFollowedBy,
     hideFollowersList: Boolean(user.hideFollowersList),
     hideFollowingList: Boolean(user.hideFollowingList),
+    restricted: false,
+    blockState,
     communities: communities.map((community) => ({
       id: community._id,
       name: community.name,

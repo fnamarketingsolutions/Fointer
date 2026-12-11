@@ -1,5 +1,6 @@
 import User from "../models/user.js";
 import UserBlock from "../models/userBlock.js";
+import Follow from "../models/follow.js";
 import { sendServerError } from "../utils/safeError.js";
 import { findUserByUsername, normalizeUsername } from "../utils/username.js";
 import { parseObjectIdInput } from "../utils/shortCode.js";
@@ -29,12 +30,12 @@ export const isMessagingBlocked = async (userA, userB) => {
 
 export const getBlockState = async (viewerId, otherId) => {
   if (!viewerId || !otherId) {
-    return { isBlocked: false, blockedByMe: false };
+    return { isBlocked: false, blockedByMe: false, blockedMe: false };
   }
   const viewer = String(viewerId);
   const other = String(otherId);
   if (viewer === other) {
-    return { isBlocked: false, blockedByMe: false };
+    return { isBlocked: false, blockedByMe: false, blockedMe: false };
   }
   const rows = await UserBlock.find({
     $or: [
@@ -46,14 +47,22 @@ export const getBlockState = async (viewerId, otherId) => {
     .lean();
 
   if (!rows.length) {
-    return { isBlocked: false, blockedByMe: false };
+    return { isBlocked: false, blockedByMe: false, blockedMe: false };
   }
 
   const blockedByMe = rows.some(
     (row) =>
       String(row.blocker) === viewer && String(row.blocked) === other
   );
-  return { isBlocked: true, blockedByMe };
+  const blockedMe = rows.some(
+    (row) =>
+      String(row.blocker) === other && String(row.blocked) === viewer
+  );
+  return {
+    isBlocked: blockedByMe || blockedMe,
+    blockedByMe,
+    blockedMe,
+  };
 };
 
 export const listBlockedUsers = async (req, res) => {
@@ -117,10 +126,23 @@ export const blockUser = async (req, res) => {
       { upsert: true }
     );
 
+    // Drop follow edges both ways so block is a clean social cut.
+    await Follow.deleteMany({
+      $or: [
+        { follower: req.user._id, following: target._id },
+        { follower: target._id, following: req.user._id },
+      ],
+    });
+
     return res.json({
       success: true,
       message: "User blocked.",
       user: formatBlockedUser(target),
+      blockState: {
+        isBlocked: true,
+        blockedByMe: true,
+        blockedMe: false,
+      },
     });
   } catch (error) {
     return sendServerError(res, error, "Failed to block user.");
@@ -142,10 +164,13 @@ export const unblockUser = async (req, res) => {
       blocked: target._id,
     });
 
+    const blockState = await getBlockState(req.user._id, target._id);
+
     return res.json({
       success: true,
       message: "User unblocked.",
       user: formatBlockedUser(target),
+      blockState,
     });
   } catch (error) {
     return sendServerError(res, error, "Failed to unblock user.");

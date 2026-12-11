@@ -72,6 +72,7 @@ import {
   requireAdminTab,
   requireSuperAdmin,
 } from "../middleware/auth.middleware.js";
+import { getPushHealth } from "../controllers/push.controller.js";
 import { adminModerationRateLimit } from "../middleware/rateLimit.middleware.js";
 
 const router = express.Router();
@@ -267,6 +268,8 @@ router.get(
   ...adminGate("analytics"),
   getAdminTraffic
 );
+
+router.get("/admin/push/health", ...superAdminGate, getPushHealth);
 
 router.get(
   "/admin/traffic/users/:userId",

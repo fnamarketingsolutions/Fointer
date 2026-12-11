@@ -83,10 +83,48 @@ const absoluteUrl = (path) => {
 
 const staleToken = (error) => {
   const code = String(error?.code || "");
-  return (
+  const message = String(error?.message || "").toLowerCase();
+  if (
     code.includes("registration-token-not-registered") ||
     code.includes("invalid-registration-token")
+  ) {
+    return true;
+  }
+  // `invalid-argument` can also mean a bad payload, so only drop the token when
+  // FCM says the token itself is malformed.
+  return (
+    code.includes("invalid-argument") &&
+    message.includes("registration token")
   );
+};
+
+/**
+ * Admin diagnostic: can this server reach Google and mint an FCM access token?
+ * Catches network (ETIMEDOUT) and credential problems without sending a push.
+ */
+export const checkPushHealth = async () => {
+  const startedAt = Date.now();
+  const result = {
+    configured: isPushConfigured(),
+    webConfigured: Boolean(getWebPushConfig()),
+    credentialOk: false,
+    error: null,
+    latencyMs: null,
+  };
+  if (!result.configured) {
+    result.error = "Firebase service account env vars are missing.";
+    return result;
+  }
+  try {
+    getMessaging();
+    const app = getApps()[0];
+    const token = await app.options.credential.getAccessToken();
+    result.credentialOk = Boolean(token?.access_token);
+  } catch (error) {
+    result.error = String(error?.code || error?.message || error).slice(0, 300);
+  }
+  result.latencyMs = Date.now() - startedAt;
+  return result;
 };
 
 const uniqueTokens = (devices) => [

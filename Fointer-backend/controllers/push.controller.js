@@ -2,6 +2,7 @@ import PushDevice, { PUSH_PLATFORMS } from "../models/pushDevice.js";
 import {
   ANDROID_CHANNEL_ID,
   getWebPushConfig,
+  checkPushHealth,
   isPushConfigured,
 } from "../utils/push.js";
 import { sendServerError } from "../utils/safeError.js";
@@ -99,6 +100,26 @@ export const unregisterPushDevice = async (req, res) => {
     });
 
     return res.status(200).json({ success: true });
+  } catch (error) {
+    return sendServerError(res, error);
+  }
+};
+
+/** Super-admin diagnostic: Firebase reachability + registered device counts. */
+export const getPushHealth = async (_req, res) => {
+  try {
+    const [health, byPlatform, total] = await Promise.all([
+      checkPushHealth(),
+      PushDevice.aggregate([{ $group: { _id: "$platform", count: { $sum: 1 } } }]),
+      PushDevice.countDocuments(),
+    ]);
+    const devices = { total };
+    for (const row of byPlatform) devices[row._id || "unknown"] = row.count;
+    return res.status(health.credentialOk ? 200 : 503).json({
+      success: health.credentialOk,
+      ...health,
+      devices,
+    });
   } catch (error) {
     return sendServerError(res, error);
   }

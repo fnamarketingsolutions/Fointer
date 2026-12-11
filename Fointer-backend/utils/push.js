@@ -85,8 +85,7 @@ const staleToken = (error) => {
   const code = String(error?.code || "");
   return (
     code.includes("registration-token-not-registered") ||
-    code.includes("invalid-registration-token") ||
-    code.includes("invalid-argument")
+    code.includes("invalid-registration-token")
   );
 };
 
@@ -194,11 +193,22 @@ const dispatchPush = async (tokens, formatted) => {
     });
 
     const dead = [];
+    const failures = {};
     result.responses.forEach((response, index) => {
-      if (!response.success && staleToken(response.error)) {
+      if (response.success) return;
+      if (staleToken(response.error)) {
         dead.push(batch[index]);
+        return;
       }
+      const code = String(response.error?.code || "unknown");
+      failures[code] = (failures[code] || 0) + 1;
     });
+    if (Object.keys(failures).length) {
+      console.error("FCM push send failures:", {
+        type: String(formatted.type || ""),
+        failures,
+      });
+    }
     if (dead.length) {
       await PushDevice.deleteMany({ token: { $in: dead } });
     }

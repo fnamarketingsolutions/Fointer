@@ -18,6 +18,7 @@ import HeaderSearch from '../components/HeaderSearch';
 import ThemeToggle from '../components/ThemeToggle';
 import ProfileAvatar from '../components/ProfileAvatar';
 import ScrollToTopButton from '../components/ScrollToTopButton';
+import AppDownloadPrompt from '../components/AppDownloadPrompt';
 import guestJoinDarkSrc from '../../assets/guest-join-fointer.png';
 import guestJoinLightSrc from '../../assets/guest-join-fointer-light.png';
 import { useNotifications } from '../../context/NotificationContext';
@@ -370,6 +371,7 @@ export default function PanelShell({
         </main>
       </div>
       <ScrollToTopButton />
+      <AppDownloadPrompt />
     </div>
   );
 }

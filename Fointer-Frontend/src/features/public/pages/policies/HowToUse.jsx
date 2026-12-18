@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import {
   LuUserPlus as UserPlus,
   LuCompass as Compass,
@@ -201,7 +202,11 @@ export default function HowToUse() {
             Need Help?
           </h3>
           <p className="text-xs sm:text-sm text-fo-muted font-light leading-relaxed max-w-xl">
-            If you encounter any issues or have questions about using Fointer, please visit our Help Center or contact our support team. We are here to help you navigate and enjoy your experience on Fointer.
+            If you encounter any issues or have questions about using Fointer, read the{' '}
+            <Link to="/user-guide" className="text-fo-accent hover:underline">
+              User Guide
+            </Link>{' '}
+            or contact our support team. We are here to help you navigate and enjoy your experience on Fointer.
           </p>
         </div>
 

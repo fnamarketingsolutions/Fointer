@@ -3,6 +3,7 @@ export const SITE_LINKS = [
   { label: "About Us", to: "/about", segment: "about" },
   { label: "Contact Us", to: "/contact-us", segment: "contact-us" },
   { label: "How To Use", to: "/how-to-use", segment: "how-to-use" },
+  { label: "User Guide", to: "/user-guide", segment: "user-guide" },
   {
     label: "Code Of Conduct",
     to: "/code-of-conduct",

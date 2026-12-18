@@ -169,7 +169,7 @@ export default function PublicSiteLayout({ children }) {
         ) : null}
       </header>
 
-      <main className="flex-1 w-full min-w-0 overflow-x-hidden">
+      <main className="flex-1 w-full min-w-0 overflow-x-clip">
         {children ?? <Outlet />}
       </main>
 

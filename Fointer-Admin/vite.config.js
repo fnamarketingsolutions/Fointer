@@ -60,6 +60,12 @@ export default defineConfig(({ mode }) => {
         : {}),
     },
     server: {
+      fs: {
+        allow: [
+          path.resolve(import.meta.dirname, '.'),
+          path.resolve(import.meta.dirname, '..'),
+        ],
+      },
       port: 5174,
       strictPort: true,
       headers: coopHeaders,

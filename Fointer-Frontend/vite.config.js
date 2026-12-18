@@ -68,6 +68,9 @@ export default defineConfig(({ mode }) => {
         : {}),
     },
     server: {
+      fs: {
+        allow: [path.resolve(__dirname, '.'), path.resolve(__dirname, '..')],
+      },
       headers: coopHeaders,
       // Set TUNNEL_HOST=your-subdomain.ngrok-free.dev when you need a public
       // tunnel. Prefer npm run build && npm run preview for public links, and

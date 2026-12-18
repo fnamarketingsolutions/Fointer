@@ -31,6 +31,7 @@ import {
   LuUserPlus as UserPlus,
   LuCreditCard as CreditCard,
   LuMessageSquareText as MessageSquareText,
+  LuBookOpen as BookOpen,
 } from 'react-icons/lu';
 
 import PanelShell from '../../../shared/layouts/PanelShell';
@@ -64,6 +65,7 @@ const AdminListingDetail = lazyWithRetry(() => import('./menus/AdminListingDetai
 const AdminManagement = lazyWithRetry(() => import('./menus/AdminManagement'));
 const WarningCenter = lazyWithRetry(() => import('./menus/WarningCenter'));
 const Profile = lazyWithRetry(() => import('../../profile/pages/Profile'));
+const AdminGuidePage = lazyWithRetry(() => import('./AdminGuidePage'));
 
 const UserNotifications = lazyWithRetry(() =>
   import('../../communities/pages/dashboard/UserNotifications')
@@ -173,15 +175,28 @@ const AdminDashboard = () => {
     };
   }, [allowedNavItems, location.pathname]);
 
-  const navItems = useMemo(
-    () =>
-      allowedNavItems.map((item) => ({
-        ...item,
-        isActive: activeTab === item.id,
-        badge: BADGE_TABS.has(item.id) ? Number(navBadges[item.id]) || 0 : 0,
-      })),
-    [allowedNavItems, activeTab, navBadges]
-  );
+  const onGuide = pathTab === 'guide';
+  const navItems = useMemo(() => {
+    const mapped = allowedNavItems.map((item) => ({
+      ...item,
+      isActive: !onGuide && activeTab === item.id,
+      badge: BADGE_TABS.has(item.id) ? Number(navBadges[item.id]) || 0 : 0,
+    }));
+    const guide = {
+      id: 'guide',
+      label: 'Admin Guide',
+      icon: BookOpen,
+      isActive: onGuide,
+      badge: 0,
+    };
+    const profileIndex = mapped.findIndex((item) => item.id === 'profile');
+    if (profileIndex === -1) return [...mapped, guide];
+    return [
+      ...mapped.slice(0, profileIndex),
+      guide,
+      ...mapped.slice(profileIndex),
+    ];
+  }, [allowedNavItems, activeTab, navBadges, onGuide]);
 
   // Deep-link / unknown segment without access → first allowed tab
   if (
@@ -438,6 +453,7 @@ const AdminDashboard = () => {
               </TabRoute>
             }
           />
+          <Route path="guide" element={<AdminGuidePage />} />
           <Route path="*" element={<Navigate to={`/${defaultTab}`} replace />} />
         </Routes>
       </Suspense>

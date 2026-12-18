@@ -10,6 +10,7 @@ import {
   LuUsers as Users,
   LuVideo as Video,
 } from "react-icons/lu";
+import { FaApple, FaGooglePlay } from "react-icons/fa";
 import { fetchBrowsableCommunities } from "../../../../api/communities";
 import { fetchChannels } from "../../../../api/channels";
 import { useAuth } from "../../../../context/AuthContext";
@@ -18,6 +19,12 @@ import { formatCount } from "../../../../shared/utils/format";
 import { ChannelIconGlyph } from "../../../../shared/constants/channelIcons.jsx";
 import { EXPLORE_PATH, FEED_PATH } from "../../../../shared/constants/paths";
 import { displayImageUrl } from "../../../../shared/utils/imageUrl";
+import appQr from "../../../../assets/App-qr.png";
+
+const APP_STORE_URL =
+  "https://apps.apple.com/us/app/fointer/id6833367386";
+const PLAY_STORE_URL =
+  "https://play.google.com/store/apps/details?id=com.fointer.app";
 
 const FEATURES = [
   {
@@ -539,8 +546,8 @@ export default function HomePage() {
 
       <section className="pb-16 sm:pb-20 lg:pb-28">
         <div className={SHELL}>
-          <div className="rounded-2xl sm:rounded-3xl bg-fo-accent px-5 py-8 sm:px-12 sm:py-14 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6 sm:gap-8">
-            <div className="min-w-0">
+          <div className="rounded-2xl sm:rounded-3xl bg-fo-accent px-5 py-8 sm:px-12 sm:py-14 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-8">
+            <div className="min-w-0 flex-1">
               <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-fo-bg leading-tight">
                 Find your place on Fointer.
               </h2>
@@ -548,39 +555,84 @@ export default function HomePage() {
                 Join communities built around what you care about — or start one
                 of your own.
               </p>
+              <div className="mt-6 flex flex-col sm:flex-row gap-3 w-full lg:w-auto">
+                {isAuthenticated ? (
+                  <>
+                    <Link
+                      to={FEED_PATH}
+                      className="inline-flex items-center justify-center w-full sm:w-auto h-12 px-6 rounded-lg bg-fo-bg text-fo-accent text-sm font-semibold hover:bg-fo-surface-hover transition-colors"
+                    >
+                      Go to Feed
+                    </Link>
+                    <Link
+                      to={EXPLORE_PATH}
+                      className="inline-flex items-center justify-center w-full sm:w-auto h-12 px-6 rounded-lg border border-fo-bg/20 text-fo-bg text-sm font-semibold hover:bg-fo-bg/5 transition-colors"
+                    >
+                      Explore communities
+                    </Link>
+                  </>
+                ) : (
+                  <>
+                    <Link
+                      to="/signup"
+                      className="inline-flex items-center justify-center w-full sm:w-auto h-12 px-6 rounded-lg bg-fo-bg text-fo-accent text-sm font-semibold hover:bg-fo-surface-hover transition-colors"
+                    >
+                      Join Fointer
+                    </Link>
+                    <Link
+                      to={EXPLORE_PATH}
+                      className="inline-flex items-center justify-center w-full sm:w-auto h-12 px-6 rounded-lg border border-fo-bg/20 text-fo-bg text-sm font-semibold hover:bg-fo-bg/5 transition-colors"
+                    >
+                      Explore communities
+                    </Link>
+                  </>
+                )}
+              </div>
             </div>
-            <div className="flex flex-col sm:flex-row gap-3 w-full lg:w-auto shrink-0">
-              {isAuthenticated ? (
-                <>
-                  <Link
-                    to={FEED_PATH}
-                    className="inline-flex items-center justify-center w-full sm:w-auto h-12 px-6 rounded-lg bg-fo-bg text-fo-accent text-sm font-semibold hover:bg-fo-surface-hover transition-colors"
-                  >
-                    Go to Feed
-                  </Link>
-                  <Link
-                    to={EXPLORE_PATH}
-                    className="inline-flex items-center justify-center w-full sm:w-auto h-12 px-6 rounded-lg border border-fo-bg/20 text-fo-bg text-sm font-semibold hover:bg-fo-bg/5 transition-colors"
-                  >
-                    Explore communities
-                  </Link>
-                </>
-              ) : (
-                <>
-                  <Link
-                    to="/signup"
-                    className="inline-flex items-center justify-center w-full sm:w-auto h-12 px-6 rounded-lg bg-fo-bg text-fo-accent text-sm font-semibold hover:bg-fo-surface-hover transition-colors"
-                  >
-                    Join Fointer
-                  </Link>
-                  <Link
-                    to={EXPLORE_PATH}
-                    className="inline-flex items-center justify-center w-full sm:w-auto h-12 px-6 rounded-lg border border-fo-bg/20 text-fo-bg text-sm font-semibold hover:bg-fo-bg/5 transition-colors"
-                  >
-                    Explore communities
-                  </Link>
-                </>
-              )}
+
+            <div className="flex flex-col sm:flex-row items-center gap-5 sm:gap-6 shrink-0">
+              <div className="rounded-xl bg-fo-bg p-2.5 shadow-sm">
+                <img
+                  src={appQr}
+                  alt="Scan to download the Fointer app"
+                  width={128}
+                  height={128}
+                  className="w-28 h-28 sm:w-32 sm:h-32 object-contain"
+                />
+              </div>
+              <div className="flex flex-col items-center sm:items-start gap-2.5">
+                <p className="text-xs font-semibold uppercase tracking-wider text-fo-bg/70">
+                  Get the app
+                </p>
+                <a
+                  href={APP_STORE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2.5 w-full min-w-[11.5rem] h-11 px-3.5 rounded-lg bg-fo-bg text-fo-text text-sm font-semibold hover:bg-fo-surface-hover transition-colors"
+                >
+                  <FaApple className="w-5 h-5 shrink-0" aria-hidden />
+                  <span className="leading-tight text-left">
+                    <span className="block text-[10px] font-medium opacity-70">
+                      Download on the
+                    </span>
+                    App Store
+                  </span>
+                </a>
+                <a
+                  href={PLAY_STORE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2.5 w-full min-w-[11.5rem] h-11 px-3.5 rounded-lg bg-fo-bg text-fo-text text-sm font-semibold hover:bg-fo-surface-hover transition-colors"
+                >
+                  <FaGooglePlay className="w-5 h-5 shrink-0" aria-hidden />
+                  <span className="leading-tight text-left">
+                    <span className="block text-[10px] font-medium opacity-70">
+                      Get it on
+                    </span>
+                    Google Play
+                  </span>
+                </a>
+              </div>
             </div>
           </div>
         </div>

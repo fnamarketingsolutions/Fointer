@@ -22,6 +22,9 @@ const ContactHero = lazyWithRetry(() =>
 const HowToUse = lazyWithRetry(() =>
   import('../../features/public/pages/policies/HowToUse')
 );
+const UserGuide = lazyWithRetry(() =>
+  import('../../features/public/pages/policies/UserGuide')
+);
 const NetworkUseCase = lazyWithRetry(() =>
   import('../../features/public/pages/policies/NetworkUseCase')
 );
@@ -54,6 +57,7 @@ const PUBLIC_PAGE_ELEMENTS = {
   about: <AboutHero />,
   'contact-us': <ContactHero />,
   'how-to-use': <HowToUse />,
+  'user-guide': <UserGuide />,
   'code-of-conduct': <CodeOfConduct />,
   'network-use-cases': <NetworkUseCase />,
   'privacy-policy': <PrivacyPolicy />,

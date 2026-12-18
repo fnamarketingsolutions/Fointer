@@ -9,6 +9,9 @@ import { lazyWithRetry } from '../../shared/utils/lazyWithRetry';
 
 const SignUp = lazyWithRetry(() => import('../../features/auth/components/SignUp'));
 const Login = lazyWithRetry(() => import('../../features/auth/components/Login'));
+const InviteRedirectPage = lazyWithRetry(() =>
+  import('../../features/public/pages/invite/InviteRedirectPage')
+);
 const Dashboard = lazyWithRetry(() =>
   import('../../features/communities/pages/dashboard/Dashboard')
 );
@@ -86,6 +89,7 @@ export default function AppRoutes() {
     <Routes>
       <Route path="/signup" element={withSuspense(<SignUp />)} />
       <Route path="/login" element={withSuspense(<Login />)} />
+      <Route path="/invite/:code" element={withSuspense(<InviteRedirectPage />)} />
       <Route path="/" element={<RootHome />} />
 
       <Route element={<PublicSiteLayout />}>

@@ -25,6 +25,7 @@ import {
   getStoredReferralCode,
   normalizeReferralCode,
 } from '../../../shared/lib/referralCapture';
+import { storeUrlForCurrentDevice } from '../../../shared/lib/appStoreLinks';
 
 const STEPS = [
   { id: 'account', label: 'Account' },
@@ -100,6 +101,15 @@ export default function SignUp() {
       setFormData((current) =>
         current.referralCode ? current : { ...current, referralCode: stored }
       );
+    }
+
+    const stayOnWebsite = searchParams.get('web') === '1';
+    const codeFromLink = normalizeReferralCode(
+      searchParams.get('ref') || searchParams.get('referral')
+    );
+    if (!stayOnWebsite && codeFromLink) {
+      const storeUrl = storeUrlForCurrentDevice(codeFromLink);
+      if (storeUrl) window.location.replace(storeUrl);
     }
   }, [searchParams]);
 

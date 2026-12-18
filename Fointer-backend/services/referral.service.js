@@ -49,7 +49,7 @@ export const ensureUserReferralCode = async (userOrId) => {
 export const buildInviteLink = (code) => {
   const normalized = normalizeReferralCode(code);
   if (!normalized) return "";
-  return `${getPublicFrontendUrl()}/signup?ref=${encodeURIComponent(normalized)}`;
+  return `${getPublicFrontendUrl()}/invite/${encodeURIComponent(normalized)}`;
 };
 
 /**

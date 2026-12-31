@@ -4,7 +4,7 @@ Fointer is a community platform built around focused interests. Members join com
 
 This guide covers the public website and the member app. Every screen, button, and rule below matches the product.
 
-Administrator accounts cannot use the member app. If an admin tries to sign in here, the app tells them to use the admin portal. Admin work is documented inside that portal under **Admin Guide**.
+Administrator accounts cannot use the member app. If an admin tries to sign in here, the app tells them to use the admin portal. This guide and the **Admin Guide** are both in that portal.
 
 ---
 
@@ -57,7 +57,7 @@ Phone, location, and email in the footer come from System Settings in the admin 
 
 ### Footer
 
-- About Us, Contact Us, How To Use, User Guide, Code Of Conduct, Network Use Cases, Privacy Policy, Terms and Conditions, User Agreement, Content Policy, Cookie Notice, Support, Delete Account
+- About Us, Contact Us, How To Use, Code Of Conduct, Network Use Cases, Privacy Policy, Terms and Conditions, User Agreement, Content Policy, Cookie Notice, Support, Delete Account
 - Social icons (Instagram, Facebook, LinkedIn, X, YouTube) stay “coming soon” until links are configured
 - Phone, Location, Email when set
 - “Fointer © {year}. All rights reserved.”
@@ -1089,7 +1089,6 @@ Then confirm:
 
 | What | Path |
 | --- | --- |
-| User Guide | `/user-guide` |
 | Home | `/` |
 | Sign up / Log in | `/signup`, `/login` |
 | Explore / Feed | `/explore`, `/feed` |

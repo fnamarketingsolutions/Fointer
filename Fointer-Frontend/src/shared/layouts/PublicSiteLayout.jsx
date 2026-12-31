@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, Outlet, useLocation } from 'react-router-dom';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { LuMenu as Menu, LuX as X } from 'react-icons/lu';
 import SiteLinksFooter from '../components/SiteLinksFooter';
 import BrandLogo from '../components/BrandLogo';
@@ -25,8 +25,25 @@ function navLinkClass(active, mobile = false) {
 }
 
 /** Public/legal chrome — same theme and auth buttons as the explore panel. */
+function goToAppDownload(navigate, pathname) {
+  const scrollToCard = () => {
+    document.getElementById('app-download')?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start',
+    });
+  };
+
+  if (pathname === '/' && document.getElementById('app-download')) {
+    scrollToCard();
+    return;
+  }
+
+  navigate('/#app-download');
+}
+
 export default function PublicSiteLayout({ children }) {
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const { user, loading } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const isGuest = !loading && !user;
@@ -69,6 +86,13 @@ export default function PublicSiteLayout({ children }) {
             <Link to="/about" className={navLinkClass(pathname === '/about')}>
               About
             </Link>
+            <button
+              type="button"
+              onClick={() => goToAppDownload(navigate, pathname)}
+              className="inline-flex items-center justify-center h-9 px-4 rounded-full bg-fo-accent text-black text-xs font-bold whitespace-nowrap hover:bg-fo-accent-hover transition-colors"
+            >
+              Download Now
+            </button>
           </nav>
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
@@ -138,6 +162,16 @@ export default function PublicSiteLayout({ children }) {
                 >
                   About
                 </Link>
+                <button
+                  type="button"
+                  onClick={() => {
+                    closeMobileMenu();
+                    goToAppDownload(navigate, pathname);
+                  }}
+                  className="inline-flex items-center justify-center min-h-11 px-4 rounded-full bg-fo-accent text-black text-sm font-bold hover:bg-fo-accent-hover transition-colors"
+                >
+                  Download Now
+                </button>
               </nav>
 
               {loading ? null : isGuest ? (

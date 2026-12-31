@@ -2,7 +2,7 @@
 
 This guide is for people who run Fointer. It covers every menu in the admin panel: what it shows, every action, and who is allowed to open it.
 
-Member features (feed, communities, marketplace, messages) are on the public site at [User Guide](https://fointer.net/user-guide).
+Member features (feed, communities, marketplace, messages) are in **User Guide**, the sidebar item directly under **Admin Guide**.
 
 The panel is a separate site from the member app. Member accounts cannot sign in here. Admin accounts cannot use the member app.
 
@@ -22,7 +22,7 @@ There are two kinds of admin:
 Rules:
 
 - **Profile** is always available, even if it was not checked when the account was created.
-- **Admin Guide** is always in the sidebar. It is this document, and it is not a permission tab.
+- **Admin Guide** and **User Guide** are always in the sidebar. User Guide sits directly under Admin Guide. Neither is a permission tab.
 - **Admin Management** cannot be given to a limited admin. The panel rejects it: “Cannot grant Admin Management tab to a limited admin.”
 - A new or edited limited admin must have at least one tab.
 - Opening a menu they do not have sends them to the first menu they do have.

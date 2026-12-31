@@ -66,6 +66,7 @@ const AdminManagement = lazyWithRetry(() => import('./menus/AdminManagement'));
 const WarningCenter = lazyWithRetry(() => import('./menus/WarningCenter'));
 const Profile = lazyWithRetry(() => import('../../profile/pages/Profile'));
 const AdminGuidePage = lazyWithRetry(() => import('./AdminGuidePage'));
+const UserGuidePage = lazyWithRetry(() => import('./UserGuidePage'));
 
 const UserNotifications = lazyWithRetry(() =>
   import('../../communities/pages/dashboard/UserNotifications')
@@ -175,28 +176,37 @@ const AdminDashboard = () => {
     };
   }, [allowedNavItems, location.pathname]);
 
-  const onGuide = pathTab === 'guide';
+  const onGuidePage = pathTab === 'guide' || pathTab === 'user-guide';
   const navItems = useMemo(() => {
     const mapped = allowedNavItems.map((item) => ({
       ...item,
-      isActive: !onGuide && activeTab === item.id,
+      isActive: !onGuidePage && activeTab === item.id,
       badge: BADGE_TABS.has(item.id) ? Number(navBadges[item.id]) || 0 : 0,
     }));
-    const guide = {
-      id: 'guide',
-      label: 'Admin Guide',
-      icon: BookOpen,
-      isActive: onGuide,
-      badge: 0,
-    };
+    const guides = [
+      {
+        id: 'guide',
+        label: 'Admin Guide',
+        icon: BookOpen,
+        isActive: pathTab === 'guide',
+        badge: 0,
+      },
+      {
+        id: 'user-guide',
+        label: 'User Guide',
+        icon: BookOpen,
+        isActive: pathTab === 'user-guide',
+        badge: 0,
+      },
+    ];
     const profileIndex = mapped.findIndex((item) => item.id === 'profile');
-    if (profileIndex === -1) return [...mapped, guide];
+    if (profileIndex === -1) return [...mapped, ...guides];
     return [
       ...mapped.slice(0, profileIndex),
-      guide,
+      ...guides,
       ...mapped.slice(profileIndex),
     ];
-  }, [allowedNavItems, activeTab, navBadges, onGuide]);
+  }, [allowedNavItems, activeTab, navBadges, onGuidePage, pathTab]);
 
   // Deep-link / unknown segment without access → first allowed tab
   if (
@@ -454,6 +464,7 @@ const AdminDashboard = () => {
             }
           />
           <Route path="guide" element={<AdminGuidePage />} />
+          <Route path="user-guide" element={<UserGuidePage />} />
           <Route path="*" element={<Navigate to={`/${defaultTab}`} replace />} />
         </Routes>
       </Suspense>

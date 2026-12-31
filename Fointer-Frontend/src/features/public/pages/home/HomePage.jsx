@@ -212,6 +212,17 @@ export default function HomePage() {
   }, []);
 
   useEffect(() => {
+    if (window.location.hash !== "#app-download") return undefined;
+    const timer = window.setTimeout(() => {
+      document.getElementById("app-download")?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
     let cancelled = false;
     (async () => {
       setCommunitiesLoading(true);
@@ -590,8 +601,11 @@ export default function HomePage() {
               </div>
             </div>
 
-            <div className="flex flex-col sm:flex-row items-center gap-5 sm:gap-6 shrink-0">
-              <div className="rounded-xl bg-fo-bg p-2.5 shadow-sm">
+              <div
+                id="app-download"
+                className="flex flex-col sm:flex-row items-center gap-5 sm:gap-6 shrink-0 scroll-mt-24"
+              >
+                <div className="rounded-xl bg-fo-bg p-2.5 shadow-sm">
                 <img
                   src={appQr}
                   alt="Scan to download the Fointer app"

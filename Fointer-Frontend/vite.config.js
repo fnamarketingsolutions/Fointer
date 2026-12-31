@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/vite'
 import path from 'node:path'
 import { setDefaultResultOrder } from 'node:dns'
 
+
 // Node 17+ resolves `localhost` to ::1 first; the WS proxy then hits
 // ECONNREFUSED if the backend is on IPv4. Pin to IPv4 for local proxying.
 setDefaultResultOrder('ipv4first')
@@ -87,4 +88,4 @@ export default defineConfig(({ mode }) => {
       proxy: apiProxy,
     },
   }
-})
+});

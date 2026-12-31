@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/vite'
 import path from 'node:path'
 import { setDefaultResultOrder } from 'node:dns'
 
+
 setDefaultResultOrder('ipv4first')
 
 const backendOrigin = 'http://127.0.0.1:5001'
@@ -79,4 +80,4 @@ export default defineConfig(({ mode }) => {
       proxy: apiProxy,
     },
   }
-})
+});
